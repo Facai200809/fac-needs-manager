@@ -1,0 +1,71 @@
+# FDE 需求管理后端配置模板
+#
+# 用法：复制为 config.toml 并填写，然后直接启动（或用 FNM_CONFIG 指定路径）
+#     FNM_CONFIG=config.toml ./target/debug/gateway
+#     FNM_CONFIG=config.toml ./target/debug/worker
+#
+# LLM 段学 fac-ai-rs ADR-033 双表语义：
+#   [[llm.providers]] —— provider 表（adapter / base-url / 密钥）
+#   [[llm.models]]    —— model 表（name / 所属 provider / default 标记）
+# 会话请求可按名指定：POST /chat {"content": "...", "provider": "deepseek", "model": "deepseek-chat"}
+# 未指定时走 default-model（或 models 表中 default = true 的行）。
+
+[system]
+log-level = "info"
+snowflake-machine-id = 0
+snowflake-node-id = 1
+
+[database]
+url = "postgresql://postgres:密码@主机:5432/fnm"
+
+[gateway]
+host = "0.0.0.0"
+port = 8080
+# 移动端点静态 token（ADR-017，可省略）：/api/mobile 路由组统一校验
+# `Authorization: Bearer <token>`；未配置 = /api/mobile 全部拒绝（503），
+# 现有前端 API 不受影响
+# api-token = "change-me-to-a-long-random-string"
+
+[worker]
+max-concurrency = 4
+poll-interval-ms = 500
+
+[agent]
+workspace = "./workspace"
+# 单次对话最大轮次（预算护栏，默认 24；大工作量项目可放宽，如 40）
+# max-turns = 40
+# interview 模式单 run 轮次预算（ADR-018，默认 6；片段驱动短 run 的成本闸门）
+# interview-max-turns = 6
+
+[llm]
+# 默认项（可省略：省略时取 models 表 default = true 的行）
+default-model = "deepseek-chat"
+# 翻译者模型（ADR-016，可省略：省略时用 default-model；指名 models 表登记行，
+# 问卷出卷时把专业题面人话化，翻译失败自动回退原版）
+# translator-model = "deepseek-chat"
+# 纪要总结模型（ADR-017，可省略：省略时用 default-model；指名 models 表登记行，
+# 会议片段上行后由 worker 独立上下文总结成纪要小节，失败自动回退原文）
+# summarizer-model = "deepseek-chat"
+
+# ── provider 表 ──
+[[llm.providers]]
+name = "openai"
+adapter = "openai"                      # genai 适配器：openai/deepseek/anthropic/gemini/ollama
+base-url = "https://api.openai.com/v1"
+api-key-env = "OPENAI_API_KEY"          # 从环境变量读 Key（推荐）；也可 api-key = "sk-..." 明文
+
+[[llm.providers]]
+name = "deepseek"
+adapter = "deepseek"
+base-url = "https://api.deepseek.com"
+api-key-env = "DEEPSEEK_API_KEY"
+
+# ── model 表 ──
+[[llm.models]]
+name = "gpt-4o-mini"
+provider = "openai"
+
+[[llm.models]]
+name = "deepseek-chat"
+provider = "deepseek"
+default = true

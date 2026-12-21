@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<!-- 详情页骨架（sidebar shell）：字段区＋操作按钮区；返回链接与相关操作可点击 -->
+<!-- 承载需求条目（替换）：在 HTML 注释里标注承载的条目 id，供 blueprint 矩阵对照 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="design.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="index.html">产品原型</a>
+      <nav>
+        <a href="index.html">首页</a>
+        <a href="list.html">返回列表</a>
+        <a href="form.html">表单</a>
+      </nav>
+    </aside>
+    <main class="content">
+      <div class="page-header">
+        <h1>示例条目 A（替换）</h1>
+      </div>
+      <div class="card">
+        <!-- 字段区：逐字段展示，label＋值 -->
+        <p>状态：<span class="badge badge-default">进行中</span></p>
+        <p>描述（替换）</p>
+      </div>
+      <!-- 操作按钮区：按需求条目定义的操作项；点击反馈用最简 JS -->
+      <div class="toolbar">
+        <button class="btn btn-primary">主操作</button>
+        <button class="btn btn-secondary">次操作（替换）</button>
+        <button class="btn btn-destructive">危险操作（替换）</button>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

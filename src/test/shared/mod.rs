@@ -1,0 +1,20 @@
+//! shared 模块测试
+
+pub mod artifact_domain;
+pub mod artifact_prototype;
+pub mod audit_domain;
+pub mod baseline_domain;
+pub mod config_load;
+pub mod interview_domain;
+pub mod llm_adapter;
+pub mod llm_seed;
+pub mod models_crud;
+pub mod parsers;
+pub mod prototype_prompt;
+pub mod questionnaire_domain;
+pub mod questionnaire_models;
+pub mod queue_claim;
+pub mod requirement_domain;
+pub mod snowflake_id;
+pub mod state_transition;
+pub mod workspace_fs;

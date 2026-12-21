@@ -1,0 +1,129 @@
+# pipeline.config.yaml
+# 本文件由 /facai-init 生成，是流水线的唯一配置入口。
+# selfcheck.py 和各 skill 运行时读取此文件。
+
+# ════════════════════════════════════════════
+# 项目画像
+# ════════════════════════════════════════════
+project:
+  name: fde-needs-manager
+  language: rust
+  source_root: src
+
+# ════════════════════════════════════════════
+# 构建与测试命令
+# ════════════════════════════════════════════
+commands:
+  build: cargo check
+  test: cargo test
+  lint: cargo clippy -- -D warnings
+
+# ════════════════════════════════════════════
+# 架构（init 第 2 步生成）
+# ════════════════════════════════════════════
+architecture:
+  modules:
+    - shared
+    - agent
+    - gateway
+    - worker
+  dependencies:
+    - { from: agent, to: shared }
+    - { from: worker, to: agent }
+    - { from: worker, to: shared }
+    - { from: gateway, to: shared }
+  leaf_modules: []
+
+# ════════════════════════════════════════════
+# 规约（Rust 推导 + 用户偏好）
+# ════════════════════════════════════════════
+rules:
+  import_syntax: "use crate::"                 # 绝对路径引用 crate 内模块
+  forbidden_relative: "super::super::"         # 禁止多级相对路径
+  error_propagation: "?"                       # 错误一律 ? 向上传播（anyhow/thiserror）
+  forbidden_panics:                            # 业务源码禁止 panic 类 API（测试目录除外）
+    - ".unwrap()"
+    - ".expect("
+    - "panic!("
+    - "unreachable!("
+    - "todo!("
+  logging_lib: tracing
+  forbidden_print: "println!"                  # 诊断用 tracing，禁裸打印
+  test_dir: src/test                           # 测试归口（lib.rs 中 #[cfg(test)] mod test 登记）
+  test_markers:
+    - "#[test]"
+    - "#[tokio::test]"
+  module_registration: "pub mod"               # 模块在 mod.rs / lib.rs 登记
+  contract_identifier_pattern: 'Alias::new\("([a-z0-9_]+)"\)'   # 迁移/实体表名提取（契约自动修补）
+  extra_redlines:
+    - 模块导入禁止副作用：mod/lib 顶层不得执行 IO、连接建立或任何初始化逻辑（统一走显式 startup）
+
+# ════════════════════════════════════════════
+# 领域规则检测项（domain-extra-rule.md 的可静态检测条目）
+# ════════════════════════════════════════════
+domain_checks:
+  - desc: gateway 禁止直写队列 SQL（必须经 queue trait）
+    pattern: 'FOR UPDATE SKIP LOCKED'
+    target: src/gateway
+    level: FAIL
+  - desc: agent 模块禁止散落 fs 直写（必须经 WorkspaceFs 助手）
+    pattern: '(std::fs|tokio::fs)::'
+    target: src/agent
+    level: FAIL
+  - desc: gateway 模块禁止散落 fs 直写（必须经 WorkspaceFs 助手）
+    pattern: '(std::fs|tokio::fs)::'
+    target: src/gateway
+    level: FAIL
+  - desc: worker 模块 fs 直写需人工确认（仅系统级代码可豁免）
+    pattern: '(std::fs|tokio::fs)::'
+    target: src/worker
+    level: WARN
+  - desc: gateway 禁止旁路写需求状态机（必须走 shared 领域服务）
+    pattern: 'Expr::value\("(raw|clarifying|drafted|confirmed|baselined)"\)'
+    target: src/gateway
+    level: FAIL
+  - desc: agent 禁止旁路写需求状态机（必须走 shared 领域服务）
+    pattern: 'Expr::value\("(raw|clarifying|drafted|confirmed|baselined)"\)'
+    target: src/agent
+    level: FAIL
+
+# ════════════════════════════════════════════
+# 自检检测项开关
+# ════════════════════════════════════════════
+checks:
+  dependency_direction:
+    enabled: true
+    level: FAIL
+  import_style:
+    enabled: true
+    level: WARN
+  error_handling:
+    enabled: true
+    level: WARN
+  test_colocation:
+    enabled: true
+    level: FAIL
+  test_coverage:
+    enabled: true
+    level: WARN
+  contract_sync:
+    enabled: true
+    auto_patch: true
+  compile:
+    enabled: true
+    level: FAIL
+
+# ════════════════════════════════════════════
+# 契约映射（源码目录变更时提醒同步 spec/）
+# spec 文件随对应代码首次落地时创建
+# ════════════════════════════════════════════
+spec_mapping:
+  - source: src/agent/
+    contract: spec/agent-contract.md
+    desc: Agent 运行时契约（run 状态机 / HITL / checkpoint）
+  - source: src/gateway/
+    contract: spec/api-contract.md
+    desc: API 契约（REST + SSE 事件）
+  - source: src/shared/
+    contract: spec/database-contract.md
+    desc: 数据库实体与领域模型契约

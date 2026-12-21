@@ -1,0 +1,459 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+/* 同款字体（来自 fac-data）：Oxanium（拉丁可变字重）+ MaoKen TangYuan（中文全量 TTF）
+   + Maple Mono NF（备用等宽）。中文全量覆盖，未命中字形落回系统字体。 */
+@font-face {
+  font-family: "Oxanium";
+  src: url("./assets/fonts/oxanium-variable.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "MaoKen TangYuan";
+  src: url("./assets/fonts/MaoKenTangYuan.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Maple Mono NF";
+  src: url("./assets/fonts/maple.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+
+/* coss 官方 style 主题（`npx shadcn@latest init @coss/style` 产物，原样保留）。
+ * 项目不再做任何主题层覆盖：卡片用标准 Card，阶段点用标准语义色。 */
+
+/* prompt-bar running 特效：渐变霓虹流动 + 同步变色呼吸 shadow（顶层定义，确保 animate-[…] 任意值可引用） */
+/* shadow 颜色按渐变四色循环（粉→丁香→长春花→天蓝→粉），与流动盘同为 4s linear，颜色跟着跑马灯转 */
+@keyframes neon-breath {
+  0%,
+  100% {
+    box-shadow:
+      0 0 12px -3px rgb(254 181 255 / 0.45),
+      0 0 4px -1px rgb(254 181 255 / 0.3);
+  }
+  25% {
+    box-shadow:
+      0 0 26px 2px rgb(227 181 255 / 0.55),
+      0 0 10px 0 rgb(227 181 255 / 0.35);
+  }
+  50% {
+    box-shadow:
+      0 0 12px -3px rgb(193 192 255 / 0.45),
+      0 0 4px -1px rgb(193 192 255 / 0.3);
+  }
+  75% {
+    box-shadow:
+      0 0 26px 2px rgb(171 213 255 / 0.55),
+      0 0 10px 0 rgb(171 213 255 / 0.35);
+  }
+}
+
+@theme inline {
+    --animate-skeleton: skeleton 2s -1s infinite linear;
+    --animate-caret-blink: 1s ease-out infinite caret-blink;
+    --animate-toast-success-odd: toast-success-odd 0.32s cubic-bezier(0.5, 1, 0.89, 1);
+    --animate-toast-success-even: toast-success-even 0.32s cubic-bezier(0.5, 1, 0.89, 1);
+    --animate-toast-error-odd: toast-error-odd 0.28s cubic-bezier(0.5, 1, 0.89, 1);
+    --animate-toast-error-even: toast-error-even 0.28s cubic-bezier(0.5, 1, 0.89, 1);
+    --font-heading: var(--font-sans);
+    --font-mono: 'Maple Mono NF', ui-monospace, 'SF Mono', Consolas, monospace;
+    --font-sans: 'Oxanium', 'MaoKen TangYuan', 'Maple Mono NF', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar: var(--sidebar);
+    --color-code-highlight: var(--code-highlight);
+    --code-foreground: var(--code-foreground);
+    --color-code: var(--code);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-ring: var(--ring);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-input: var(--input);
+    --color-foreground: var(--foreground);
+    --color-destructive: var(--destructive);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-border: var(--border);
+    --color-background: var(--background);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-warning-foreground: var(--warning-foreground);
+    --color-warning: var(--warning);
+    --color-success-foreground: var(--success-foreground);
+    --color-success: var(--success);
+    --color-info-foreground: var(--info-foreground);
+    --color-info: var(--info);
+    --color-destructive-foreground: var(--destructive-foreground);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+  @keyframes skeleton {
+  to {
+    background-position: -200% 0;
+        }
+    }
+  @keyframes caret-blink {
+  0%, 70%, to {
+    opacity: 1;
+        }
+  20%, 50% {
+    opacity: 0;
+        }
+    }
+  @keyframes toast-success-odd {
+  0% {
+    scale: 1;
+        }
+  30% {
+    scale: 1.025;
+        }
+  60% {
+    scale: 0.99;
+        }
+  100% {
+    scale: 1;
+        }
+    }
+  @keyframes toast-error-odd {
+  0% {
+    translate: 0 0;
+        }
+  25% {
+    translate: -3px 0;
+        }
+  50% {
+    translate: 3px 0;
+        }
+  75% {
+    translate: -3px 0;
+        }
+  100% {
+    translate: 0 0;
+        }
+    }
+  @keyframes toast-success-even {
+  0% {
+    scale: 1;
+        }
+  30% {
+    scale: 1.025;
+        }
+  60% {
+    scale: 0.99;
+        }
+  100% {
+    scale: 1;
+        }
+    }
+  @keyframes toast-error-even {
+  0% {
+    translate: 0 0;
+        }
+  25% {
+    translate: -3px 0;
+        }
+  50% {
+    translate: 3px 0;
+        }
+  75% {
+    translate: -3px 0;
+        }
+  100% {
+    translate: 0 0;
+        }
+    }
+}
+
+:root {
+    --destructive-foreground: var(--color-red-700);
+    --info: var(--color-blue-500);
+    --info-foreground: var(--color-blue-700);
+    --success: var(--color-emerald-500);
+    --success-foreground: var(--color-emerald-700);
+    --warning: var(--color-amber-500);
+    --warning-foreground: var(--color-amber-700);
+    --accent: --alpha(var(--color-black) / 4%);
+    --accent-foreground: var(--color-neutral-800);
+    --background: var(--color-neutral-50);
+    --border: --alpha(var(--color-black) / 8%);
+    --card: var(--color-white);
+    --card-foreground: var(--color-neutral-800);
+    --destructive: var(--color-red-500);
+    --foreground: var(--color-neutral-800);
+    --input: --alpha(var(--color-black) / 10%);
+    --muted: --alpha(var(--color-black) / 4%);
+    --muted-foreground: color-mix(in srgb, var(--color-neutral-500) 90%, var(--color-black));
+    --popover: var(--color-white);
+    --popover-foreground: var(--color-neutral-800);
+    --primary: var(--color-neutral-800);
+    --primary-foreground: var(--color-neutral-50);
+    --ring: var(--color-neutral-400);
+    --secondary: --alpha(var(--color-black) / 4%);
+    --secondary-foreground: var(--color-neutral-800);
+    --chart-1: var(--color-orange-600);
+    --chart-2: var(--color-teal-600);
+    --chart-3: var(--color-cyan-900);
+    --chart-4: var(--color-amber-400);
+    --chart-5: var(--color-amber-500);
+    --code: var(--color-white);
+    --code-foreground: var(--foreground);
+    --code-highlight: --alpha(var(--color-black) / 4%);
+    --radius: 0.625rem;
+    --sidebar: var(--color-neutral-50);
+    --sidebar-accent: --alpha(var(--color-black) / 4%);
+    --sidebar-accent-foreground: var(--color-neutral-800);
+    --sidebar-border: --alpha(var(--color-black) / 6%);
+    --sidebar-foreground: color-mix(in srgb, var(--color-neutral-800) 64%, var(--sidebar));
+    --sidebar-primary: var(--color-neutral-800);
+    --sidebar-primary-foreground: var(--color-neutral-50);
+    --sidebar-ring: var(--color-neutral-400);
+}
+
+/* ── Semi Design 基础色卡（https://semi.design/zh-CN/basic/tokens）──
+ * 16 标准色相 + AI Purple，各取 0 / 1 / 6 / 8 四档（RGB 转十六进制）：
+ * 0/1 浅底、6 深主色（白字对比充足，项目 tag/avatar 用）、8 更深。 */
+:root {
+    --semi-red-0: #FEF2ED;
+    --semi-red-1: #FEDDD2;
+    --semi-red-6: #D52515;
+    --semi-red-8: #8E0805;
+    --semi-pink-0: #FDECEF;
+    --semi-pink-1: #FBCFD8;
+    --semi-pink-6: #C51356;
+    --semi-pink-8: #7E053A;
+    --semi-purple-0: #F7E9F7;
+    --semi-purple-1: #EFCAF0;
+    --semi-purple-6: #871E9E;
+    --semi-purple-8: #5C0F75;
+    --semi-violet-0: #F3EDF9;
+    --semi-violet-1: #E2D1F4;
+    --semi-violet-6: #572FB3;
+    --semi-violet-8: #361C8A;
+    --semi-indigo-0: #ECEFF8;
+    --semi-indigo-1: #D1D8F0;
+    --semi-indigo-6: #3342A1;
+    --semi-indigo-8: #1F2878;
+    --semi-blue-0: #EAF5FF;
+    --semi-blue-1: #CBE7FE;
+    --semi-blue-6: #0062D6;
+    --semi-blue-8: #003D8F;
+    --semi-light-blue-0: #E9F7FD;
+    --semi-light-blue-1: #C9ECFC;
+    --semi-light-blue-6: #007BCA;
+    --semi-light-blue-8: #004B83;
+    --semi-cyan-0: #E5F7F8;
+    --semi-cyan-1: #C2EFF0;
+    --semi-cyan-6: #038698;
+    --semi-cyan-8: #004D5B;
+    --semi-teal-0: #E4F7F4;
+    --semi-teal-1: #C0F0E8;
+    --semi-teal-6: #009589;
+    --semi-teal-8: #005955;
+    --semi-green-0: #ECF7EC;
+    --semi-green-1: #D0F0D1;
+    --semi-green-6: #30953B;
+    --semi-green-8: #1B5924;
+    --semi-light-green-0: #F3F8EC;
+    --semi-light-green-1: #E3F0D0;
+    --semi-light-green-6: #649830;
+    --semi-light-green-8: #395B1B;
+    --semi-lime-0: #F2FAE6;
+    --semi-lime-1: #E3F6C5;
+    --semi-lime-6: #7EAE00;
+    --semi-lime-8: #486800;
+    --semi-yellow-0: #FFFDEA;
+    --semi-yellow-1: #FEFBCB;
+    --semi-yellow-6: #D0AA00;
+    --semi-yellow-8: #7D6A00;
+    --semi-amber-0: #FEFBEB;
+    --semi-amber-1: #FCF5CE;
+    --semi-amber-6: #C88A0F;
+    --semi-amber-8: #784606;
+    --semi-orange-0: #FFF8EA;
+    --semi-orange-1: #FEEECC;
+    --semi-orange-6: #D26700;
+    --semi-orange-8: #7E3100;
+    --semi-grey-0: #F9F9F9;
+    --semi-grey-1: #E6E8EA;
+    --semi-grey-6: #555B61;
+    --semi-grey-8: #2E3238;
+    --semi-ai-purple-0: #F8EDFF;
+    --semi-ai-purple-1: #F2DAFF;
+    --semi-ai-purple-6: #8636DB;
+    --semi-ai-purple-8: #4E1C94;
+}
+
+.dark {
+    --destructive-foreground: var(--color-red-400);
+    --info: var(--color-blue-500);
+    --info-foreground: var(--color-blue-400);
+    --success: var(--color-emerald-500);
+    --success-foreground: var(--color-emerald-400);
+    --warning: var(--color-amber-500);
+    --warning-foreground: var(--color-amber-400);
+    --accent: --alpha(var(--color-white) / 4%);
+    --accent-foreground: var(--color-neutral-100);
+    --background: color-mix(in srgb, var(--color-neutral-950) 95%, var(--color-white));
+    --border: --alpha(var(--color-white) / 6%);
+    --card: color-mix(in srgb, var(--background) 98%, var(--color-white));
+    --card-foreground: var(--color-neutral-100);
+    --destructive: color-mix(in srgb, var(--color-red-500) 90%, var(--color-white));
+    --foreground: var(--color-neutral-100);
+    --input: --alpha(var(--color-white) / 8%);
+    --muted: --alpha(var(--color-white) / 4%);
+    --muted-foreground: color-mix(in srgb, var(--color-neutral-500) 90%, var(--color-white));
+    --popover: color-mix(in srgb, var(--background) 98%, var(--color-white));
+    --popover-foreground: var(--color-neutral-100);
+    --primary: var(--color-neutral-100);
+    --primary-foreground: var(--color-neutral-800);
+    --ring: var(--color-neutral-500);
+    --secondary: --alpha(var(--color-white) / 4%);
+    --secondary-foreground: var(--color-neutral-100);
+    --chart-1: var(--color-blue-700);
+    --chart-2: var(--color-emerald-500);
+    --chart-3: var(--color-amber-500);
+    --chart-4: var(--color-purple-500);
+    --chart-5: var(--color-rose-500);
+    --code: color-mix(in srgb, var(--background) 98%, var(--color-white));
+    --code-foreground: var(--foreground);
+    --code-highlight: --alpha(var(--color-white) / 4%);
+    --sidebar: color-mix(in srgb, var(--color-neutral-950) 97%, var(--color-white));
+    --sidebar-accent: --alpha(var(--color-white) / 4%);
+    --sidebar-accent-foreground: var(--color-neutral-100);
+    --sidebar-border: --alpha(var(--color-white) / 5%);
+    --sidebar-foreground: color-mix(in srgb, var(--color-neutral-100) 64%, var(--sidebar));
+    --sidebar-primary: var(--color-neutral-100);
+    --sidebar-primary-foreground: var(--color-neutral-800);
+    --sidebar-ring: var(--color-neutral-400);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    }
+  body {
+    @apply bg-background text-foreground;
+    }
+  code, kbd, samp, pre {
+    font-family: var(--font-mono);
+    }
+  html {
+    @apply font-sans;
+    }
+  /* ── 全局滚动条：极细滑块 + 透明滑槽 ── */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--color-foreground) 30%, transparent) transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--color-foreground) 30%, transparent);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in srgb, var(--color-foreground) 45%, transparent);
+  }
+}
+
+/* 隐藏滚动条但保留滚轮/触摸滚动能力 */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* ── agent 正文 markdown 排版（气泡内 text-sm 基准）── */
+.md-body {
+  font-size: 0.875rem;
+  line-height: 1.5rem;
+}
+.md-body > :first-child { margin-top: 0; }
+.md-body > :last-child { margin-bottom: 0; }
+.md-body p { margin: 0.5rem 0; white-space: pre-wrap; }
+.md-body h1, .md-body h2, .md-body h3, .md-body h4 {
+  font-weight: 600;
+  margin: 0.75rem 0 0.375rem;
+}
+.md-body h1 { font-size: 1.125rem; line-height: 1.75rem; }
+.md-body h2 { font-size: 1rem; line-height: 1.5rem; }
+.md-body h3, .md-body h4 { font-size: 0.9375rem; line-height: 1.5rem; }
+.md-body ul { list-style: disc; padding-left: 1.25rem; margin: 0.5rem 0; }
+.md-body ol { list-style: decimal; padding-left: 1.25rem; margin: 0.5rem 0; }
+.md-body li { margin: 0.25rem 0; }
+.md-body li > ul, .md-body li > ol { margin: 0.25rem 0; }
+.md-body li::marker { color: var(--color-neutral-400); }
+.md-body a { color: var(--info); text-decoration: underline; text-underline-offset: 2px; }
+.md-body strong { font-weight: 600; }
+.md-body hr { border: 0; border-top: 1px solid var(--border); margin: 0.75rem 0; }
+.md-body blockquote {
+  border-left: 2px solid var(--border);
+  color: var(--muted-foreground);
+  padding-left: 0.75rem;
+  margin: 0.5rem 0;
+}
+.md-body code:not(pre code) {
+  background: var(--code-highlight);
+  border-radius: 0.25rem;
+  padding: 0.125rem 0.375rem;
+  font-size: 0.8125rem;
+}
+.md-body pre {
+  background: var(--code);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  overflow-x: auto;
+  padding: 0.625rem 0.75rem;
+  margin: 0.5rem 0;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+.md-body pre code { white-space: pre; }
+.md-body table {
+  border-collapse: collapse;
+  margin: 0.5rem 0;
+  width: 100%;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+.md-body th, .md-body td {
+  border: 1px solid var(--border);
+  padding: 0.375rem 0.625rem;
+  text-align: left;
+  vertical-align: top;
+}
+.md-body th { background: var(--muted); font-weight: 600; }
+
+

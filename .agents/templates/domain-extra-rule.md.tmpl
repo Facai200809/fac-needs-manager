@@ -1,0 +1,35 @@
+---
+trigger: always_on
+---
+
+# {{project_name}} 领域专用规则
+
+> 本文件记录**特定业务领域的架构红线**——那些通用编码规则（`coding-rule.md`）无法覆盖的领域约束。
+>
+> 与 `coding-rule.md` 的区别：
+> - `coding-rule.md`：与语言/架构相关的通用编码规范（向导推导生成）
+> - `domain-extra-rule.md`：特定业务领域的架构红线（用户补充）
+>
+> 本文件由 `/facai-init` 引导用户声明（第 3b 步），后续可随时补充。
+> 其中可静态检测的条目会同步到 `pipeline.config.yaml` 的 `domain_checks` 段。
+
+## 规则清单
+
+{{用户声明的领域红线，每条格式：}}
+
+### {{规则名称}}（{{红线/约定}}）
+
+**规则描述**：{{这条领域红线要求什么}}
+
+**理由**：{{为什么要这条红线}}
+
+**检测方式**：{{静态检测/人工审核}}
+{{如为静态检测，对应 config domain_checks 的 pattern}}
+
+---
+
+## 补充指引
+
+- 新增领域红线时，在本文件追加章节
+- 若新红线可静态检测（grep 能覆盖），同步在 `pipeline.config.yaml` 的 `domain_checks` 段追加检测项
+- 若新红线涉及行为契约变更，同步调用 `/facai-contract` 更新 `spec/`

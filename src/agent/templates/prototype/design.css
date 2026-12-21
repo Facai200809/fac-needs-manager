@@ -1,0 +1,340 @@
+/*
+ * design.css —— 原型唯一样式来源。
+ *
+ * 为什么独立文件：样式放共享样式表分发而非逐页内联，各页面天然一致。
+ * 视觉语言手写移植 shadcn 默认 zinc 主题：克制中性色 + 深色主按钮 + 两级阴影。
+ *
+ * 使用纪律（页面 HTML 必遵守）：只允许 link 引入本文件，禁止页面内联样式段；
+ * 只使用下方已定义的 token 变量与组件类，禁止自造配色/圆角/阴影。
+ */
+
+/* ===== 设计 token ===== */
+:root {
+  --background: #ffffff;
+  --foreground: #09090b;
+  --muted: #f4f4f5;
+  --muted-foreground: #71717a;
+  --card: #ffffff;
+  --card-foreground: #09090b;
+  --primary: #18181b;
+  --primary-foreground: #fafafa;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #18181b;
+  --accent: #e4e4e7;
+  --destructive: #dc2626;
+  --destructive-fg: #ffffff;
+  --border: #e4e4e7;
+  --input: #e4e4e7;
+  --ring: #18181b;
+  --radius: 0.5rem;
+  --radius-sm: calc(var(--radius) - 0.25rem);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 0.25rem);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.03), 0 2px 6px rgba(0, 0, 0, 0.03);
+  --shadow-md: 0 4px 10px rgba(0, 0, 0, 0.06), 0 12px 24px rgba(0, 0, 0, 0.05);
+  --sidebar: #fafafa;
+  --sidebar-foreground: #09090b;
+  --success: #dcfce7;
+  --warning: #fef9c3;
+}
+
+/* ===== 基础重置与排版 ===== */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 600;
+}
+
+h1 {
+  font-size: 18px;
+}
+
+h2 {
+  font-size: 16px;
+}
+
+h3 {
+  font-size: 14px;
+}
+
+h1,
+h2,
+h3 {
+  margin-bottom: 8px;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* ===== sidebar shell 布局 ===== */
+.shell {
+  display: flex;
+  min-height: 100vh;
+}
+
+.sidebar {
+  width: 220px;
+  flex-shrink: 0;
+  background-color: var(--sidebar);
+  border-right: 1px solid var(--border);
+  padding: 24px 16px;
+}
+
+/* 品牌 logo：侧栏顶部的名称链接 */
+.brand {
+  display: block;
+  padding: 0 8px;
+  margin-bottom: 8px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.sidebar nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sidebar a {
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+
+.sidebar a:hover {
+  background-color: var(--accent);
+  color: var(--foreground);
+}
+
+.sidebar a.active {
+  background-color: var(--accent);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 32px 24px;
+}
+
+.page-header {
+  display: flex;
+  flex-direction: row;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+/* 页头行：标题/描述在左，主操作按钮在右 */
+.page-header {
+  align-items: center;
+  justify-content: space-between;
+}
+
+.page-header p {
+  color: var(--muted-foreground);
+}
+
+/* ===== 组件类 ===== */
+
+/* 卡片 */
+.card {
+  padding: 16px;
+  margin-bottom: 16px;
+  background-color: var(--card);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  color: var(--card-foreground);
+  transition: box-shadow 0.15s ease;
+}
+
+.card:hover {
+  box-shadow: var(--shadow-md);
+}
+
+.card p {
+  margin-bottom: 12px;
+}
+
+.card p:last-child,
+.card h2:last-child,
+.card h3:last-child {
+  margin-bottom: 0;
+}
+
+/* toolbar */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+/* 按钮 */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 16px;
+  font-size: 14px;
+  line-height: 1.6;
+  background-color: var(--card);
+  color: var(--foreground);
+  border: 0;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+}
+
+.btn:hover {
+  box-shadow: var(--shadow-md);
+}
+
+.btn-primary {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.btn-secondary {
+  background-color: var(--secondary);
+  color: var(--secondary-foreground);
+}
+
+.btn-destructive {
+  background-color: var(--destructive);
+  color: var(--destructive-fg);
+}
+
+.btn-ghost {
+  background-color: transparent;
+}
+
+/* 表单控件：input/select/textarea 统一 */
+.input,
+.select,
+.textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-sm);
+  color: var(--foreground);
+  font-size: 14px;
+}
+
+.input:focus,
+.select:focus,
+.textarea:focus {
+  outline: 1px solid var(--ring);
+}
+
+/* 状态徽章 */
+.badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+}
+
+.badge-default {
+  background-color: var(--secondary);
+  color: var(--secondary-foreground);
+}
+
+.badge-success {
+  background-color: var(--success);
+}
+
+.badge-warning {
+  background-color: var(--warning);
+}
+
+.badge-destructive {
+  background-color: var(--destructive);
+  color: var(--destructive-fg);
+}
+
+/* 表格 */
+.table {
+  border-collapse: collapse;
+  width: 100%;
+  margin-bottom: 16px;
+}
+
+.table tbody tr:hover {
+  background-color: var(--muted);
+}
+
+/* 表格：无竖线，行分隔线，表头 muted 底 */
+.table th {
+  padding: 8px 16px;
+  background-color: var(--muted);
+}
+
+.table td {
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* 表单字段组 */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+/* 提交反馈条 */
+.feedback {
+  margin-top: 16px;
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  display: none;
+}
+
+.feedback-ok,
+.feedback-error {
+  display: block;
+}
+
+.feedback-ok {
+  background-color: var(--success);
+}
+
+.feedback-error {
+  color: var(--destructive-fg);
+  background-color: var(--destructive);
+}
+
+/* 空态块 */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 48px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  color: var(--muted-foreground);
+}

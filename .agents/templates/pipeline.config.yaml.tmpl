@@ -1,0 +1,96 @@
+# pipeline.config.yaml
+# 本文件由 /facai-init 生成，是流水线的唯一配置入口。
+# selfcheck.py 和各 skill 运行时读取此文件。
+
+# ════════════════════════════════════════════
+# 项目画像
+# ════════════════════════════════════════════
+project:
+  name: {{project_name}}
+  language: {{language}}          # rust | typescript | python | go | java | ...
+  source_root: {{source_root}}    # 源码根目录，如 src / app / lib
+
+# ════════════════════════════════════════════
+# 构建与测试命令
+# ════════════════════════════════════════════
+commands:
+  build: {{build_command}}        # 如 cargo check / npm run build / go build ./...
+  test: {{test_command}}          # 如 cargo test --lib / npm test / go test ./...
+  lint: {{lint_command}}          # 可选，如 cargo clippy / npm run lint
+
+# ════════════════════════════════════════════
+# 架构（init 第 2 步生成）
+# ════════════════════════════════════════════
+architecture:
+  modules:                        # 顶层模块清单
+    # - {{module_a}}
+    # - {{module_b}}
+  dependencies:                  # 合法依赖方向（A 依赖 B）
+    # - { from: {{module_a}}, to: {{module_b}} }
+  leaf_modules:                   # 叶子模块（互斥依赖），可选
+    # - {{module_c}}
+
+# ════════════════════════════════════════════
+# 规约（init 第 3 步生成，推导模式 + 用户偏好，无静态预设）
+# 以下值是向导执行时由模型按用户所选语言生成的
+# ════════════════════════════════════════════
+rules:
+  import_syntax: "{{import_syntax}}"            # 语言专属 import 前缀，如 use crate::
+  forbidden_relative: "{{forbidden_relative}}"  # 禁止的多级相对路径，如 super::super::
+  error_propagation: "{{error_prop}}"           # 错误传播符号，如 ? / throw / raise
+  forbidden_panics:                             # 禁止的 panic 类 API
+    # - "{{forbidden_panic_1}}"                 # 如 .unwrap()
+    # - "{{forbidden_panic_2}}"                 # 如 .expect(
+  logging_lib: "{{logging_lib}}"                # 日志库，如 tracing / winston / logging
+  forbidden_print: "{{forbidden_print}}"        # 禁止的打印语句，如 println! / console.log
+  test_dir: "{{test_dir}}"                      # 测试归口目录，如 src/test
+  test_markers:                                 # 测试函数标识（语言专属）
+    # - "{{test_marker_1}}"                     # 如 #[test]
+    # - "{{test_marker_2}}"                     # 如 #[tokio::test]
+  module_registration: "{{module_reg}}"         # 模块登记语法，如 pub mod
+  contract_identifier_pattern: "{{id_pattern}}" # 契约标识符提取正则（自动修补用），如 entity_base!\s*\("([a-z0-9_]+)"
+  extra_redlines: []                            # 用户补充的额外红线（init 第 3c 步）
+
+# ════════════════════════════════════════════
+# 领域规则检测项（init 第 3b 步生成）
+# domain-extra-rule.md 中可静态检测的条目转为此处检测项
+# ════════════════════════════════════════════
+domain_checks: []                                # 空表示无领域检测项
+  # - desc: "{{规则描述}}"
+  #   pattern: "{{grep_pattern}}"
+  #   target: "{{target_dir}}"
+  #   level: "{{FAIL|WARN}}"
+
+# ════════════════════════════════════════════
+# 自检检测项开关（init 第 5 步生成，可调整）
+# ════════════════════════════════════════════
+checks:
+  dependency_direction:
+    enabled: true
+    level: FAIL
+  import_style:
+    enabled: true
+    level: WARN
+  error_handling:
+    enabled: true
+    level: WARN
+  test_colocation:
+    enabled: true
+    level: FAIL
+  test_coverage:
+    enabled: true
+    level: WARN
+  contract_sync:
+    enabled: true
+    auto_patch: true
+  compile:
+    enabled: true
+    level: FAIL
+
+# ════════════════════════════════════════════
+# 契约映射（init 第 4 步生成）
+# 源码路径 → 契约文件
+# ════════════════════════════════════════════
+spec_mapping: []
+  # - source: "{{source_dir}}/"         # 如 shared/models/
+  #   contract: "{{spec_file}}"         # 如 spec/database-contract.md

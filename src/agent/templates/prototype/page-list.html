@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<!-- 列表页骨架（sidebar shell）：筛选区＋表格列表；行可点击进详情页（相对链接） -->
+<!-- 承载需求条目（替换）：在本注释下方的 HTML 注释里标注承载的条目 id，供 blueprint 矩阵对照 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="design.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="index.html">产品原型</a>
+      <nav>
+        <a href="index.html">首页</a>
+        <a class="active" href="list.html">列表</a>
+        <a href="form.html">表单</a>
+      </nav>
+    </aside>
+    <main class="content">
+      <div class="page-header">
+        <h1>XX 列表（替换）</h1>
+        <a href="form.html" class="btn btn-primary">新建</a>
+      </div>
+      <!-- 筛选区：关键字搜索＋状态下拉，筛选行为用最简 JS 前端过滤 -->
+      <div class="toolbar">
+        <input class="input" type="text" placeholder="搜索关键字">
+        <select class="select"><option>全部状态</option></select>
+      </div>
+      <table class="table">
+        <thead>
+          <tr><th>名称</th><th>状态</th><th>更新时间</th><th>操作</th></tr>
+        </thead>
+        <tbody>
+          <!-- 列表行：真实感示例数据；名称可点击跳转 detail.html -->
+          <tr>
+            <td><a href="detail.html">示例条目 A</a></td>
+            <td><span class="badge badge-success">进行中</span></td>
+            <td>2026-01-01</td>
+            <td><a href="detail.html">查看</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </main>
+  </div>
+</body>
+</html>

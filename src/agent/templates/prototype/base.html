@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<!-- 页面骨架（sidebar shell）：所有页面沿用此结构（sidebar + content），样式一律来自 design.css -->
+<!-- 纪律：样式一律来自 design.css，禁止页面内联样式段 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="design.css">
+  <title>页面标题（替换）</title>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="index.html">产品原型</a>
+      <!-- 页间跳转链接约定：相对引用，逐页替换为实际导航项 -->
+      <nav>
+        <a href="index.html">首页</a>
+        <a href="list.html">列表</a>
+        <a href="form.html">表单</a>
+      </nav>
+    </aside>
+    <main class="content">
+      <div class="page-header">
+        <div>
+          <h1>页面标题（替换）</h1>
+        </div>
+        <a href="#" class="btn btn-primary">主操作（替换）</a>
+      </div>
+      <!-- 页面主体内容 -->
+    </main>
+  </div>
+</body>
+</html>
