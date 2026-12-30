@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>空态与错误页</title>
+    <link href="assets/css/tabler.min.css" rel="stylesheet" />
+    <link href="assets/css/tabler-themes.min.css" rel="stylesheet" />
+    <link href="assets/css/tabler-vendors.min.css" rel="stylesheet" />
+  </head>
+  <body>
+    <aside class="navbar navbar-vertical navbar-expand-lg">
+      <div class="container-fluid">
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#sidebar-menu" aria-controls="sidebar-menu" aria-expanded="false" aria-label="切换侧边导航">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="navbar-brand navbar-brand-autodark">
+          <a href="home.html">示例系统</a>
+        </div>
+        <nav class="collapse navbar-collapse" id="sidebar-menu" aria-label="侧边导航">
+          <ul class="navbar-nav pt-lg-3">
+            <li class="nav-item">
+              <a class="nav-link" href="home.html">
+                <span class="nav-link-icon">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="icon">
+                    <path d="M5 12l-2 0l9 -9l9 9l-2 0" /><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7" /><path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6" />
+                  </svg>
+                </span>
+                <span class="nav-link-title">概览</span>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="list.html">
+                <span class="nav-link-icon">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="icon">
+                    <path d="M4 6h16" /><path d="M4 12h16" /><path d="M4 18h16" />
+                  </svg>
+                </span>
+                <span class="nav-link-title">订单列表</span>
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </aside>
+
+    <main id="content" class="d-flex flex-column flex-fill">
+      <div class="page-body">
+        <div class="container-xl">
+          <!-- 空态（empty 组件范式，裁自 demo empty） -->
+          <div class="empty">
+            <div class="empty-header">404</div>
+            <p class="empty-title">没有找到相关数据</p>
+            <p class="empty-subtitle text-secondary">
+              当前筛选条件下没有订单记录，试试放宽筛选条件，或者创建第一笔订单。
+            </p>
+            <div class="empty-action">
+              <a href="list.html" class="btn btn-primary">
+                <!-- Download SVG icon from http://tabler.io/icons/icon/arrow-left -->
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="icon">
+                  <path d="M5 12l14 0" /><path d="M5 12l6 6" /><path d="M5 12l6 -6" />
+                </svg>
+                返回列表
+              </a>
+              <a href="form.html" class="btn btn-ghost-primary">新建订单</a>
+            </div>
+          </div>
+
+          <!-- 错误占位（empty-header + empty 范式，裁自 demo error-404） -->
+          <div class="empty">
+            <div class="empty-header">500</div>
+            <p class="empty-title">服务出了点问题</p>
+            <p class="empty-subtitle text-secondary">
+              页面加载失败，请稍后重试；若持续出现请联系管理员。
+            </p>
+            <div class="empty-action">
+              <a href="home.html" class="btn btn-primary">回到首页</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="footer footer-transparent d-print-none">
+      <div class="container-xl text-center">
+        <ul class="list-inline list-inline-dots mb-0">
+          <li class="list-inline-item">© 2026 示例系统</li>
+          <li class="list-inline-item"><a href="#">帮助中心</a></li>
+        </ul>
+      </div>
+    </footer>
+
+    <script src="assets/js/tabler.min.js"></script>
+  </body>
+</html>

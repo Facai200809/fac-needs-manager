@@ -3,14 +3,15 @@
 //! 覆盖目标: src::agent::prototype_prompt
 //!
 //! - build_prototype_system_prompt：PRD 全文在场、索引含全部产物与条目、
-//!   三步方法论关键词、种子路径指引（纯函数零依赖）
+//!   三步方法论关键词、种子路径指引、Tabler 资产引用与白名单纪律（纯函数零依赖）
 //! - collect_inputs：缺 PRD → Err（sealed 基线五类齐全是 seal 守卫保证的）
-//! - write_seeds：种子落盘 _seeds/ 全部文件
+//! - write_assets：Tabler 资产直落 prototype_work/assets/
+//! - write_seeds：六骨架 + blueprint 落盘 _seeds/
 
 use sea_orm::{ActiveModelTrait, Set};
 
 use crate::agent::prototype_prompt::{
-    build_prototype_system_prompt, collect_inputs, write_seeds, ArtifactIndexEntry,
+    build_prototype_system_prompt, collect_inputs, write_assets, write_seeds, ArtifactIndexEntry,
     PrototypeInputs, RequirementIndexEntry, SEEDS_DIR,
 };
 use crate::shared::artifact_domain::{self, RegisterInput};
@@ -66,13 +67,14 @@ fn system_prompt_contains_prd_indexes_and_methodology() {
     assert!(prompt.contains("覆盖矩阵"), "全覆盖 + 缺口显式声明");
     assert!(prompt.contains("index.html"), "入口唯一");
     assert!(prompt.contains("prototype_work"), "落笔目录");
-    assert!(prompt.contains(SEEDS_DIR), "种子路径指引");
-    // 视觉基线硬约束（ADR-022）
-    assert!(prompt.contains("design.css"), "视觉基线文件指引");
-    assert!(prompt.contains("组件类"), "只用种子组件类硬约束");
-    assert!(prompt.contains("禁止自造配色"), "禁自造样式硬约束");
+    assert!(prompt.contains("_seeds"), "种子路径指引");
+    // Tabler 视觉基座硬约束（ADR-023）
+    assert!(prompt.contains("assets/css/tabler.min.css"), "资产引用约定在场");
+    assert!(prompt.contains("最相近的骨架派生"), "白名单派生纪律在场");
+    assert!(prompt.contains("禁止自造类名"), "类名白名单硬约束在场");
     assert!(prompt.contains("布局纪律"), "布局方法论段在场");
-    // 旧自限表述归零（反断言钉死废弃红线）
+    // 旧种子表述归零（反断言钉死废弃红线：design.css 已物理删除）
+    assert!(!prompt.contains("design.css"), "旧种子表述必须清除");
     assert!(!prompt.contains("不做视觉高保真"), "自限表述必须清除");
     assert!(!prompt.contains("中性默认样式"), "自限表述必须清除");
 }
@@ -173,7 +175,34 @@ async fn collect_inputs_fails_without_prd() {
     std::fs::remove_dir_all(&ws_root).ok();
 }
 
-/// write_seeds：种子全部落盘 _seeds/（幂等覆盖）
+/// write_assets：Tabler 四件资产直落 prototype_work/assets/（幂等覆盖）
+#[tokio::test]
+async fn write_assets_materializes_tabler_assets() {
+    let root = std::env::temp_dir().join(format!("fde-proto-assets-{}", std::process::id()));
+    let ws = WorkspaceFs::open(&root, 1);
+
+    write_assets(&ws).await.expect("落盘资产");
+    for path in [
+        "prototype_work/assets/css/tabler.min.css",
+        "prototype_work/assets/css/tabler-themes.min.css",
+        "prototype_work/assets/css/tabler-vendors.min.css",
+        "prototype_work/assets/js/tabler.min.js",
+    ] {
+        assert!(ws.exists(path).await.expect("探测资产"), "缺 {path}");
+        let content = ws.read(path).await.expect("读资产");
+        assert!(!content.is_empty(), "{path} 不应为空");
+    }
+    // 主样式体积量级锚点（官方构建产物 ~780KB，防误放空壳/截断文件）
+    let css = ws
+        .read("prototype_work/assets/css/tabler.min.css")
+        .await
+        .expect("读主样式");
+    assert!(css.len() > 500_000, "主样式应为官方完整构建产物：{}", css.len());
+
+    std::fs::remove_dir_all(&root).ok();
+}
+
+/// write_seeds：六骨架 + blueprint 落盘 _seeds/（幂等覆盖）
 #[tokio::test]
 async fn write_seeds_materializes_all_seed_files() {
     let root = std::env::temp_dir().join(format!("fde-proto-seeds-{}", std::process::id()));
@@ -184,11 +213,12 @@ async fn write_seeds_materializes_all_seed_files() {
 
     for name in [
         "blueprint-template.md",
-        "design.css",
-        "base.html",
-        "page-list.html",
-        "page-detail.html",
-        "page-form.html",
+        "home.html",
+        "list.html",
+        "detail.html",
+        "form.html",
+        "sign-in.html",
+        "empty.html",
     ] {
         let path = format!("{SEEDS_DIR}/{name}");
         assert!(ws.exists(&path).await.expect("探测种子"), "缺 {path}");
@@ -205,24 +235,17 @@ async fn write_seeds_materializes_all_seed_files() {
     assert!(blueprint.contains("页面清单 × 需求覆盖矩阵"), "矩阵表头");
     assert!(blueprint.contains("迭代记录"), "迭代记录段（迭代占位地基）");
 
-    // design.css 设计系统锚点（结构性锚点：token 变量名 + 组件类名，不锁 CSS 具体值）
-    let css = String::from_utf8_lossy(
-        &ws.read(&format!("{SEEDS_DIR}/design.css")).await.expect("读 css"),
-    )
-    .to_string();
-    assert!(css.contains("--sidebar"), "侧栏 token 锚点");
-    assert!(css.contains(".card"), "卡片组件类锚点");
-    assert!(css.contains(".btn"), "按钮组件类锚点");
-    assert!(css.contains(".badge"), "徽章组件类锚点");
-
-    // 骨架页引用 design.css 且不含 <style> 内联段（共享样式表纪律）
-    for name in ["base.html", "page-list.html"] {
+    // 骨架页引用 Tabler 资产相对路径且无外链（assets 预置纪律）
+    for name in ["home.html", "list.html"] {
         let html = String::from_utf8_lossy(
             &ws.read(&format!("{SEEDS_DIR}/{name}")).await.expect("读骨架"),
         )
         .to_string();
-        assert!(html.contains("href=\"design.css\""), "{name} 必须引用 design.css");
-        assert!(!html.contains("<style"), "{name} 禁止内联样式段");
+        assert!(
+            html.contains("href=\"assets/css/tabler.min.css\""),
+            "{name} 必须引用 assets/css/tabler.min.css"
+        );
+        assert!(!html.contains("https://"), "{name} 禁止外链");
     }
 
     std::fs::remove_dir_all(&root).ok();

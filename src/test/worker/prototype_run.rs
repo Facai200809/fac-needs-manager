@@ -242,8 +242,13 @@ async fn prototype_job_runs_and_registers_artifact() {
     assert!(prompt.contains("【其余产物索引"), "产物索引段在场");
     assert!(prompt.contains("prototype_work"), "落笔目录");
     assert!(prompt.contains("_seeds"), "种子路径指引");
+    // Tabler 视觉基座纪律（ADR-023）
+    assert!(prompt.contains("assets/css/tabler.min.css"), "资产引用约定在场");
+    assert!(prompt.contains("禁止自造类名"), "类名白名单硬约束在场");
 
-    // 种子落盘 + 登记收口：_seeds 是开工脚手架，搬运登记后不进原型产物目录
+    // 登记收口：assets 随 prototype_work/ 整体搬运进产物目录（产物自包含），
+    // _seeds 是开工脚手架，搬运登记后不进原型产物目录；
+    // "资产由系统直落"由 write_assets 单测覆盖（成功路径下源目录已整体搬运）
     let ws = WorkspaceFs::open(&ws_root, project_id);
     assert!(
         ws.exists("artifacts/prototype/baseline1/index.html")
@@ -256,6 +261,12 @@ async fn prototype_job_runs_and_registers_artifact() {
             .await
             .expect("探测种子残留"),
         "种子目录不进原型产物目录"
+    );
+    assert!(
+        ws.exists("artifacts/prototype/baseline1/assets/css/tabler.min.css")
+            .await
+            .expect("探测产物资产"),
+        "assets 随搬运进产物目录（产物自包含）"
     );
     assert!(
         !ws.exists("prototype_work/index.html")

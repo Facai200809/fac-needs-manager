@@ -12,8 +12,8 @@ FDE 现场需求管理：AI 主导的需求结构化引擎。FDE（销售）对�
 | 模块 | 职责 |
 |------|------|
 | shared | 领域模型与共享设施：sea-orm 实体（models）、DTO（schema）、配置加载、需求状态机领域服务、问卷条目闭合领域服务（questionnaire_domain，条目级提交/终态拒绝/自动收口，ADR-017）、queue trait + PG 队列适配（claim 同项目互斥）、WorkspaceFs（受限文件读写助手）、解析器白名单 |
-| agent | Agent 运行时：tool-calling 循环、HITL 中断恢复（RunStatus / SuspendedCall / checkpoint）、澄清问答引擎、需求结构化提取、纪要总结执行体（summarizer，独立上下文，ADR-017）、产品原型输入装配与提示词（prototype_prompt，PRD 全文 + 索引 + 三步方法论 + 模板种子 include_str! 嵌入，ADR-021） |
-| worker | 后台任务执行：从 PG 队列 claim job、调度 agent run、状态回写、SSE 事件产出、Summarize job（纪要总结 → 文件落盘 → 消息投影 → Start 联动）、Prototype job（batch=0 一次性 run → 收口搬运登记原型，ADR-021） |
+| agent | Agent 运行时：tool-calling 循环、HITL 中断恢复（RunStatus / SuspendedCall / checkpoint）、澄清问答引擎、需求结构化提取、纪要总结执行体（summarizer，独立上下文，ADR-017）、产品原型输入装配与提示词（prototype_prompt，PRD 全文 + 索引 + 三步方法论 + Tabler 模板种子 include_bytes!/include_str! 嵌入，ADR-021/023） |
+| worker | 后台任务执行：从 PG 队列 claim job、调度 agent run、状态回写、SSE 事件产出、Summarize job（纪要总结 → 文件落盘 → 消息投影 → Start 联动）、Prototype job（batch=0 一次性 run → 收口搬运登记原型，ADR-021；种子含 Tabler 资产直落 assets/，ADR-023） |
 | gateway | HTTP 边界：REST API、SSE 推送、鉴权、静态资源、任务入队（经 queue trait）、原型触发与目录级预览（/prototype + /artifacts/{aid}/preview/{*path}，ADR-021）、移动端点组 /api/mobile（token 中间件 + 片段上行 + 问卷专用 SSE，ADR-017） |
 
 前端 `frontend/`（vite + react + ts + coss/Tailwind v4）本期不纳入流水线自检，脚手架落地后再增量纳入。

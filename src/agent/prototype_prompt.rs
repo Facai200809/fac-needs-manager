@@ -1,4 +1,4 @@
-//! prototype 管线输入装配（ADR-021/022）：sealed 基线产物/条目 → 系统提示词。
+//! prototype 管线输入装配（ADR-021/023）：sealed 基线产物/条目 → 系统提示词。
 //!
 //! 输入装配规则（用户决议）：PRD 全文直接拼入系统提示词，其余四产物与需求条目
 //! 只注入索引（类型/展示名/相对路径、条目 id/标题/故事一句话），详情由模型经
@@ -6,8 +6,9 @@
 //!
 //! 三步方法论（与模板种子配合，见 templates/prototype/）：
 //! ① 先蓝图后页面（blueprint.md 落盘）② 覆盖矩阵全覆盖、缺口显式声明
-//! ③ 可点击即止：视觉基线由种子设计系统钉死（design.css 组件类禁自造样式）。
-//! 复制 _seeds/design.css 至落笔目录并以 <link> 引入（禁止内联样式段）、
+//! ③ 可点击即止：视觉基座由 Tabler 模板派生钉死（ADR-023）——Tabler 官方构建
+//! 产物由系统直落 prototype_work/assets/（模型零拷贝），六页裁剪骨架落 _seeds/
+//! 作为标记结构与类名的唯一权威白名单，模型严格沿用骨架只改内容，
 //! 落笔 prototype_work/（登记搬运由 worker 收口）。
 
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
@@ -19,12 +20,15 @@ use crate::shared::workspace_fs::WorkspaceFs;
 /// 模型落笔目录（workspace 内相对路径；登记收口由 worker 搬运该目录）
 pub const PROTOTYPE_WORK_DIR: &str = "prototype_work";
 
-/// 开工用户消息：GLM/Zai 要求 messages 至少含一条 user 消息（system-only 报 1214），
-/// 且首轮指令显式化不依赖模型对系统提示词的自觉
-pub const KICKOFF_PROMPT: &str =
-    "请开始执行：先读取种子文件，落盘 blueprint.md，再逐页产出原型 HTML，完成后输出一句话总结收口。";
+/// 静态资产目录（Tabler 官方构建产物直落点，随 prototype_work/ 整体搬运进产物目录）
+pub const ASSETS_DIR: &str = "prototype_work/assets";
+
 /// 种子文件落盘目录（模型落笔目录下）
 pub const SEEDS_DIR: &str = "prototype_work/_seeds";
+
+/// 开工用户消息：GLM/Zai 要求 messages 至少含一条 user 消息（system-only 报 1214），
+/// 且首轮指令显式化不依赖模型对系统提示词的自觉
+pub const KICKOFF_PROMPT: &str = "请开始执行：先读取种子骨架，落盘 blueprint.md，再逐页产出原型 HTML（严格沿用骨架结构与类名，assets 已由系统预置），完成后输出一句话总结收口。";
 
 /// 输入采集产物（runner 传入系统提示词装配）
 #[derive(Debug, Clone)]
@@ -136,25 +140,31 @@ pub fn build_prototype_system_prompt(inputs: &PrototypeInputs, seeds_dir: &str) 
 
     format!(
         "你是产品原型工程师，基于已定稿基线生成一套多文件纯 HTML 产品原型\
-（可点击 demo，承载需求叙事，视觉基线由种子设计系统钉死）。\n\
+（可点击 demo，承载需求叙事，视觉基座由 Tabler 模板派生钉死）。\n\
 \n\
 【开工流程（三步方法论，严格按序）】\n\
-1. 先读种子再开工：用 workspace_files read 读取 {seeds_dir}/ 目录下的全部文件\
-（design.css 设计系统、blueprint 模板与页面骨架），落笔形态对齐骨架约定。\n\
+1. 先读种子再开工：用 workspace_files read 读取 {seeds_dir}/ 下的全部页面骨架与 \
+blueprint 模板——骨架即视觉与结构的唯一权威，新页面必须从最相近的骨架派生，\
+落笔形态对齐骨架约定。\n\
 2. 先蓝图后页面：开工先落盘 {work_dir}/blueprint.md（按模板契约：页面清单×需求\
 条目覆盖矩阵 / 流程主线 / 未承载条目显式声明 / 迭代记录段），再逐页产出 HTML。\n\
 3. 覆盖矩阵必须全覆盖下方需求条目索引的每一条（含 id 引用）；确实无法承载的条目\
 在 blueprint「未承载条目声明」段显式列出并给原因，禁止静默遗漏。\n\
-4. 可点击即止 + 视觉基线钉死：页面间导航可点击跳转、表单可提交并给出前端反馈、列表/详情/\
-表单三类页面按需承载；内容用真实感示例数据，禁止 Lorem Ipsum 占位；\
-视觉基线三连：①一律使用 design.css 组件类，禁止自造配色/圆角/阴影；②布局遵守【布局纪律】；③严禁动画与第三方依赖。\n\
+4. 可点击即止 + 视觉基座钉死：页面间导航可点击跳转、表单可提交并给出前端反馈、列表/详情/\
+表单三类页面按需承载；内容用真实感示例数据，禁止 Lorem Ipsum 占位。\n\
+\n\
+【视觉纪律（硬约束）】\n\
+- 严格沿用种子骨架的标记结构与类名，只改文案/数据/条目数，禁止改类名、禁止自造样式、禁止自造类名组合\n\
+- 只允许使用种子骨架中已出现的类名组合；需要骨架没有的组件时，先说明并以既有骨架中最相近的结构变通，禁止凭记忆脑补 Tabler 类名\n\
+- 每页 <head> 按骨架原样引用：assets/css/tabler.min.css、assets/css/tabler-themes.min.css、assets/css/tabler-vendors.min.css（相对路径），需要交互的页面引入 assets/js/tabler.min.js；禁止任何外链与第三方库\n\
+- 状态/语义色沿用骨架 badge 用法，用色克制；间距与层次对齐骨架既有节奏\n\
 \n\
 【输出契约】\n\
 - 全部落笔到 {work_dir}/ 目录（workspace 内相对路径）\n\
 - 入口唯一：{work_dir}/index.html（预览与登记都以此为入口）\n\
 - 页面间跳转与资源（css/js/图片）一律相对引用，禁止绝对路径与外链\n\
 - 多文件纯 HTML/CSS/JS，禁止任何构建步骤与外部依赖\n\
-- 将 _seeds/design.css 复制为 {work_dir}/design.css，全部页面以 <link rel=\"stylesheet\" href=\"design.css\"> 引入，禁止任何页面内联样式段\n\
+- 静态资产已由系统预置于 {work_dir}/assets/，页面一律以相对路径引用，禁止复制/移动/修改 assets/ 下任何文件\n\
 \n\
 【布局纪律】\n\
 - 间距遵循 8 的倍数栅格，相邻内容近、分组之间远（留白即分组）\n\
@@ -180,30 +190,60 @@ pub fn build_prototype_system_prompt(inputs: &PrototypeInputs, seeds_dir: &str) 
     )
 }
 
-/// 种子文件静态嵌入（编译期，运行零 fs 依赖；worker 进程自包含）
-const SEED_BLUEPRINT: &str = include_str!("templates/prototype/blueprint-template.md");
-const SEED_DESIGN_CSS: &str = include_str!("templates/prototype/design.css");
-const SEED_BASE_HTML: &str = include_str!("templates/prototype/base.html");
-const SEED_PAGE_LIST: &str = include_str!("templates/prototype/page-list.html");
-const SEED_PAGE_DETAIL: &str = include_str!("templates/prototype/page-detail.html");
-const SEED_PAGE_FORM: &str = include_str!("templates/prototype/page-form.html");
+/// Tabler 官方构建产物（vendor，MIT，ADR-023），worker 直落 prototype_work/assets/，
+/// 模型零拷贝——资产量大（~1.08MB），复制环节收归系统，杜绝"模型忘复制样式表"翻车点
+const TABLER_CSS: &[u8] = include_bytes!("templates/prototype/assets/css/tabler.min.css");
+const TABLER_THEMES_CSS: &[u8] = include_bytes!("templates/prototype/assets/css/tabler-themes.min.css");
+const TABLER_VENDORS_CSS: &[u8] = include_bytes!("templates/prototype/assets/css/tabler-vendors.min.css");
+const TABLER_JS: &[u8] = include_bytes!("templates/prototype/assets/js/tabler.min.js");
 
-/// 种子清单（落盘相对路径 → 内容）：模型开工前 read 即得，确定性内容不花 LLM 轮次
-const SEEDS: &[(&str, &str)] = &[
-    ("blueprint-template.md", SEED_BLUEPRINT),
-    ("design.css", SEED_DESIGN_CSS),
-    ("base.html", SEED_BASE_HTML),
-    ("page-list.html", SEED_PAGE_LIST),
-    ("page-detail.html", SEED_PAGE_DETAIL),
-    ("page-form.html", SEED_PAGE_FORM),
+/// (落盘相对路径, 内容)——落盘基点 = prototype_work/assets/
+const TABLER_ASSETS: &[(&str, &[u8])] = &[
+    ("css/tabler.min.css", TABLER_CSS),
+    ("css/tabler-themes.min.css", TABLER_THEMES_CSS),
+    ("css/tabler-vendors.min.css", TABLER_VENDORS_CSS),
+    ("js/tabler.min.js", TABLER_JS),
 ];
 
-/// run 启动前落盘种子到模型落笔目录下 _seeds/（幂等覆盖）；返回种子目录相对路径。
-/// 种子内容与提示词三步方法论、blueprint 输出契约配合（模板模板契约写入种子文件）
+/// 六页裁剪骨架（Tabler 原版结构与类名，≤200 行/页）——模型 read 的白名单来源
+const SEED_PAGE_HOME: &str = include_str!("templates/prototype/pages/home.html");
+const SEED_PAGE_LIST: &str = include_str!("templates/prototype/pages/list.html");
+const SEED_PAGE_DETAIL: &str = include_str!("templates/prototype/pages/detail.html");
+const SEED_PAGE_FORM: &str = include_str!("templates/prototype/pages/form.html");
+const SEED_PAGE_SIGN_IN: &str = include_str!("templates/prototype/pages/sign-in.html");
+const SEED_PAGE_EMPTY: &str = include_str!("templates/prototype/pages/empty.html");
+
+/// 骨架清单（落盘相对路径 → 内容）：白名单 = 骨架中出现的类名组合
+const PAGE_SKELETONS: &[(&str, &str)] = &[
+    ("home.html", SEED_PAGE_HOME),
+    ("list.html", SEED_PAGE_LIST),
+    ("detail.html", SEED_PAGE_DETAIL),
+    ("form.html", SEED_PAGE_FORM),
+    ("sign-in.html", SEED_PAGE_SIGN_IN),
+    ("empty.html", SEED_PAGE_EMPTY),
+];
+
+/// blueprint 输出契约模板
+const SEED_BLUEPRINT: &str = include_str!("templates/prototype/blueprint-template.md");
+
+/// 资产直落 prototype_work/assets/（幂等覆盖）。
+/// Tabler 资产量大，复制环节收归系统——模型零拷贝，产物目录自包含
+pub async fn write_assets(ws: &WorkspaceFs) -> anyhow::Result<()> {
+    for (path, content) in TABLER_ASSETS {
+        ws.write(&format!("{ASSETS_DIR}/{path}"), content).await?;
+    }
+    Ok(())
+}
+
+/// 种子落 _seeds/：六骨架 + blueprint 模板（模型开工先 read，作为标记结构与类名白名单），
+/// 幂等覆盖；返回种子目录相对路径。
+/// 种子内容与提示词三步方法论、blueprint 输出契约配合（模板契约写入种子文件）
 pub async fn write_seeds(ws: &WorkspaceFs) -> anyhow::Result<String> {
-    for (name, content) in SEEDS {
+    for (name, content) in PAGE_SKELETONS {
         let path = format!("{SEEDS_DIR}/{name}");
         ws.write(&path, content.as_bytes()).await?;
     }
+    ws.write(&format!("{SEEDS_DIR}/blueprint-template.md"), SEED_BLUEPRINT.as_bytes())
+        .await?;
     Ok(SEEDS_DIR.to_string())
 }

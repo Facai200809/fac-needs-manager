@@ -993,7 +993,8 @@ async fn run_prototype_job(
     )
     .await?;
 
-    // 4. 种子落盘（确定性内容不花 LLM 轮次）
+    // 4. 资产直落 + 种子落盘（assets 系统直落模型零拷贝，ADR-023；种子确定性内容不花 LLM 轮次）
+    prototype_prompt::write_assets(&ws).await?;
     let seeds_dir = prototype_prompt::write_seeds(&ws).await?;
 
     // 5. 装配：单工具 registry + 系统提示词 + 干净上下文（不继承聊天/旧原型历史，

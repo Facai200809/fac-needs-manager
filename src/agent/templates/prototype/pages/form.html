@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>新建客户</title>
+    <link href="assets/css/tabler.min.css" rel="stylesheet" />
+    <link href="assets/css/tabler-themes.min.css" rel="stylesheet" />
+    <link href="assets/css/tabler-vendors.min.css" rel="stylesheet" />
+  </head>
+  <body>
+    <aside class="navbar navbar-vertical navbar-expand-lg">
+      <div class="container-fluid">
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#sidebar-menu" aria-controls="sidebar-menu" aria-expanded="false" aria-label="切换侧边导航">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="navbar-brand navbar-brand-autodark">
+          <a href="home.html">示例系统</a>
+        </div>
+        <nav class="collapse navbar-collapse" id="sidebar-menu" aria-label="侧边导航">
+          <ul class="navbar-nav pt-lg-3">
+            <li class="nav-item">
+              <a class="nav-link" href="home.html">
+                <span class="nav-link-icon">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="icon">
+                    <path d="M5 12l-2 0l9 -9l9 9l-2 0" /><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7" /><path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6" />
+                  </svg>
+                </span>
+                <span class="nav-link-title">概览</span>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="list.html">
+                <span class="nav-link-icon">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="icon">
+                    <path d="M4 6h16" /><path d="M4 12h16" /><path d="M4 18h16" />
+                  </svg>
+                </span>
+                <span class="nav-link-title">订单列表</span>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="detail.html">
+                <span class="nav-link-icon">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="icon">
+                    <path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0" /><path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2" />
+                  </svg>
+                </span>
+                <span class="nav-link-title">客户详情</span>
+              </a>
+            </li>
+            <li class="nav-item active">
+              <a class="nav-link" href="form.html">
+                <span class="nav-link-icon">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="icon">
+                    <path d="M12 5l0 14" /><path d="M5 12l14 0" />
+                  </svg>
+                </span>
+                <span class="nav-link-title">新建客户</span>
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </aside>
+
+    <main id="content" class="d-flex flex-column flex-fill">
+      <div class="page-header d-print-none">
+        <div class="container-xl">
+          <div class="row g-2 align-items-center">
+            <div class="col">
+              <h1 class="page-title">新建客户</h1>
+              <div class="text-secondary mt-1">带 <span class="form-label required m-0">标记</span> 的字段为必填</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="page-body">
+        <div class="container-xl">
+          <div class="row row-cards">
+            <div class="col-12">
+              <!-- 表单卡：只用原生 input/select/textarea，控件类沿用 Tabler -->
+              <form action="./" method="post" class="card">
+                <div class="card-header">
+                  <h2 class="card-title">客户信息</h2>
+                </div>
+                <div class="card-body">
+                  <div class="row g-5">
+                    <div class="col-xl-6">
+                      <fieldset class="form-fieldset">
+                        <legend class="visually-hidden">基本信息</legend>
+                        <div class="mb-3">
+                          <label class="form-label required" for="company-name">客户名称
+                            <span class="visually-hidden">（必填）</span>
+                          </label>
+                          <input type="text" id="company-name" name="company_name" class="form-control" placeholder="例如：杭州云帆科技" aria-required="true" />
+                        </div>
+                        <div class="mb-3">
+                          <label class="form-label required" for="contact-person">对接人
+                            <span class="visually-hidden">（必填）</span>
+                          </label>
+                          <input type="text" id="contact-person" name="contact_person" class="form-control" placeholder="姓名与职位" aria-required="true" />
+                        </div>
+                        <div class="mb-3">
+                          <label class="form-label" for="contact-phone">联系电话</label>
+                          <input type="tel" id="contact-phone" name="contact_phone" class="form-control" placeholder="手机或座机" autocomplete="tel" />
+                        </div>
+                        <div class="mb-3">
+                          <label class="form-label" for="contact-email">联系邮箱</label>
+                          <input type="email" id="contact-email" name="contact_email" class="form-control" placeholder="name@example.com" autocomplete="email" />
+                        </div>
+                      </fieldset>
+                    </div>
+                    <div class="col-xl-6">
+                      <fieldset class="form-fieldset">
+                        <legend class="visually-hidden">业务信息</legend>
+                        <div class="mb-3">
+                          <label class="form-label" for="industry-select">所属行业</label>
+                          <select id="industry-select" name="industry" class="form-select" aria-label="所属行业">
+                            <option value="">请选择行业</option>
+                            <option value="software">软件与信息技术</option>
+                            <option value="manufacture">制造业</option>
+                            <option value="retail">零售与消费</option>
+                            <option value="finance">金融服务</option>
+                          </select>
+                        </div>
+                        <div class="mb-3">
+                          <label class="form-label" for="level-select">客户等级</label>
+                          <select id="level-select" name="level" class="form-select" aria-label="客户等级">
+                            <option value="a">A 级重点客户</option>
+                            <option value="b" selected>B 级常规客户</option>
+                            <option value="c">C 级潜在客户</option>
+                          </select>
+                        </div>
+                        <div class="mb-3">
+                          <label class="form-label" for="remark-textarea">备注</label>
+                          <textarea id="remark-textarea" name="remark" class="form-control" rows="4" placeholder="采购流程、付款周期等补充信息…"></textarea>
+                        </div>
+                        <div class="mb-3">
+                          <label class="form-check">
+                            <input type="checkbox" class="form-check-input" name="follow_up" />
+                            <span class="form-check-label">两周内安排首次跟进</span>
+                          </label>
+                        </div>
+                      </fieldset>
+                    </div>
+                  </div>
+                </div>
+                <div class="card-footer text-end">
+                  <div class="btn-list justify-content-end">
+                    <a href="list.html" class="btn btn-link">取消</a>
+                    <button type="submit" class="btn btn-primary">保存客户</button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="footer footer-transparent d-print-none">
+      <div class="container-xl text-center">
+        <ul class="list-inline list-inline-dots mb-0">
+          <li class="list-inline-item">© 2026 示例系统</li>
+          <li class="list-inline-item"><a href="empty.html">帮助中心</a></li>
+        </ul>
+      </div>
+    </footer>
+
+    <script src="assets/js/tabler.min.js"></script>
+  </body>
+</html>
