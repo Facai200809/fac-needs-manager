@@ -24,8 +24,8 @@
 | 018 | interview-mode-pipeline | Accepted | 2026-12-11 | mobile 访谈模式：mode 装配+题卡状态表/闭合工具+条目溯源+两角色分工 |
 | 019 | web-baseline-seal-and-card-reply | Accepted（同日修订） | 2026-12-14 | 定稿统一收口对话管线（废除 web 直触发），题卡 GET 单真源/回复通道 |
 | 020 | interview-wrapup-audit-gate | Accepted | 2026-12-14 | interview 审计前置：wrap-up 出卡受完整性审计硬闸门，缺口客户在场时消化 |
-| 021 | prototype-pipeline | Accepted（视觉基线定位被 022 取代） | 2026-12-15 | 产品原型管线：sealed 基线驱动 coding agent 生成纯 HTML 原型，基线一对一覆盖登记 |
-| 022 | prototype-visual-baseline | Accepted | 2026-12-16 | 原型视觉基线：shadcn 风格设计系统种子 + sidebar shell 布局，品味外置不靠模型发挥 |
+| 021 | prototype-pipeline | Accepted（视觉基线定位被 023 取代） | 2026-12-15 | 产品原型管线：sealed 基线驱动 coding agent 生成纯 HTML 原型，基线一对一覆盖登记 |
+| 023 | prototype-tabler-visual-baseline | Accepted | 2026-12-30 | 原型视觉基座切 Tabler 模板派生：资产 vendor + 六页骨架，模型只改内容 |
 
 ## 历史决策前身
 
