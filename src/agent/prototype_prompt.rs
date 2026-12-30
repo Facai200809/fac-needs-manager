@@ -18,6 +18,11 @@ use crate::shared::workspace_fs::WorkspaceFs;
 
 /// 模型落笔目录（workspace 内相对路径；登记收口由 worker 搬运该目录）
 pub const PROTOTYPE_WORK_DIR: &str = "prototype_work";
+
+/// 开工用户消息：GLM/Zai 要求 messages 至少含一条 user 消息（system-only 报 1214），
+/// 且首轮指令显式化不依赖模型对系统提示词的自觉
+pub const KICKOFF_PROMPT: &str =
+    "请开始执行：先读取种子文件，落盘 blueprint.md，再逐页产出原型 HTML，完成后输出一句话总结收口。";
 /// 种子文件落盘目录（模型落笔目录下）
 pub const SEEDS_DIR: &str = "prototype_work/_seeds";
 

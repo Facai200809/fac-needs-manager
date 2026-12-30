@@ -1018,7 +1018,8 @@ async fn run_prototype_job(
         .with_db(deps.db.clone())
         .with_llm(Arc::clone(&deps.llm));
     // engine 错误转 Failed 收口，保证事件送达
-    let outcome = match engine.run(&mut session, "").await {
+    // 开工用户消息非空：GLM/Zai 拒绝 system-only messages（1214），且指令显式化
+    let outcome = match engine.run(&mut session, prototype_prompt::KICKOFF_PROMPT).await {
         Ok(o) => o,
         Err(e) => LoopOutcome::Failed {
             error: format!("engine 执行失败: {e:#}"),
