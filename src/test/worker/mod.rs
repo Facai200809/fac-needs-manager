@@ -10,3 +10,4 @@ pub mod runner_audit;
 pub mod runner_interview;
 pub mod runner_resume;
 pub mod runner_start;
+pub mod scaffold;

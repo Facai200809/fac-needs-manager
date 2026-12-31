@@ -3,6 +3,7 @@
 pub mod questionnaire;
 pub mod queue;
 pub mod runner;
+pub mod scaffold;
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};

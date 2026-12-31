@@ -6,6 +6,7 @@
 pub mod auditor;
 pub mod loop_engine;
 pub mod prototype_prompt;
+pub mod prototype_support;
 pub mod provider;
 pub mod session;
 pub mod store;
