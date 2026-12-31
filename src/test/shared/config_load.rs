@@ -48,6 +48,11 @@ provider = "openai"
 [[llm.models]]
 name = "deepseek-chat"
 provider = "deepseek"
+
+[prototype]
+scaffold-root = "scaffold/custom"
+npm-path = "/usr/local/bin/npm"
+build-timeout-secs = 900
 "#;
 
 #[test]
@@ -62,6 +67,9 @@ fn full_toml_parses_all_sections() {
     assert_eq!(cfg.snowflake, (2, 3));
     assert_eq!(cfg.agent_max_turns, 40, "[agent].max-turns 应解析");
     assert_eq!(cfg.agent_max_cost_cny, 30.0, "[agent].max-cost-cny 应解析");
+    assert_eq!(cfg.prototype.scaffold_root, "scaffold/custom", "[prototype].scaffold-root 应解析");
+    assert_eq!(cfg.prototype.npm_path, "/usr/local/bin/npm", "[prototype].npm-path 应解析");
+    assert_eq!(cfg.prototype.build_timeout_secs, 900, "[prototype].build-timeout-secs 应解析");
     assert_eq!(cfg.llm.providers.len(), 2);
     assert_eq!(cfg.llm.models.len(), 2);
 }
@@ -121,6 +129,13 @@ fn minimal_toml_uses_defaults() {
     assert_eq!(cfg.snowflake, (0, 1));
     assert_eq!(cfg.agent_max_turns, 24, "max-turns 缺省回退 24");
     assert_eq!(cfg.agent_max_cost_cny, 5.0, "max-cost-cny 缺省回退 5.0");
+    assert_eq!(
+        cfg.prototype.scaffold_root,
+        "scaffold/prototype",
+        "[prototype] 缺段回退默认脚手架根"
+    );
+    assert_eq!(cfg.prototype.npm_path, "npm", "[prototype] 缺段回退系统 npm");
+    assert_eq!(cfg.prototype.build_timeout_secs, 600, "[prototype] 缺段回退 600s 构建预算");
     // 空双表：resolve_default 报错（由 worker 启动期校验捕获）
     assert!(cfg.llm.resolve_default().is_err());
 }

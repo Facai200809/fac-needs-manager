@@ -58,6 +58,12 @@ trigger: always_on
 
 ## 补充指引
 
+- **原型构建链路豁免（ADR-024）**：
+  ① `worker/scaffold.rs` 读 `scaffold_root` 属系统资产装配（脚手架体积数 MB，不宜
+  include_bytes 嵌入），是 §2 的登记豁免点，与队列适配器的 SQL 豁免同性质；
+  ② npm/vite 构建子进程在项目 workspace 内写文件（node_modules/dist），属固定命令副作用、
+  cwd 钉死项目目录，不经 WorkspaceFs；agent 侧仅允许经 `agent/prototype_support.rs`
+  的受控执行体发起，禁止模型传参
 - 新增领域红线时，在本文件追加章节
 - 若新红线可静态检测（grep 能覆盖），同步在 `pipeline.config.yaml` 的 `domain_checks` 段追加检测项
 - 若新红线涉及行为契约变更，同步调用 `/facai-contract` 更新 `spec/`

@@ -1,7 +1,7 @@
 //! 全 crate 唯一配置读取点（coding-rule §5）
 //!
 //! 学 fac-ai-rs 同款 TOML 配置管理：`config.toml`（kebab-case）分
-//! system / database / gateway / worker / agent / llm 六段；
+//! system / database / gateway / worker / agent / llm / prototype 七段；
 //! LLM 学其 ADR-033 双表语义——provider 表与 model 表各自成列、
 //! model 行内 `default` 标记默认、会话请求可按名指定。
 //!
@@ -98,6 +98,38 @@ impl LlmConfig {
     }
 }
 
+/// [prototype] 段（ADR-024）：原型构建链路配置，缺段全默认
+///
+/// 公开类型：步骤 04 的 PrototypeBuildCfg 与步骤 06 的 runner 装配处直接消费，
+/// 不经 AppConfig 逐字段拷贝（其他段为私有 File 内嵌，仅本段对外暴露）。
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(rename_all = "kebab-case", default)]
+pub struct PrototypeSection {
+    /// 脚手架模板根（worker 落位源；相对 cwd）
+    pub scaffold_root: String,
+    /// npm 可执行文件路径（2-Cards 的 node 可能走 nvm 非标准 PATH，不假设环境）
+    pub npm_path: String,
+    /// 单次构建超时（秒），超时杀进程判失败
+    pub build_timeout_secs: u64,
+}
+
+impl PrototypeSection {
+    /// 缺段默认值：脚手架进仓固定路径 + 系统 npm + 10 分钟构建预算
+    pub fn with_defaults() -> Self {
+        Self {
+            scaffold_root: "scaffold/prototype".to_string(),
+            npm_path: "npm".to_string(),
+            build_timeout_secs: 600,
+        }
+    }
+}
+
+impl Default for PrototypeSection {
+    fn default() -> Self {
+        Self::with_defaults()
+    }
+}
+
 /// 追加 `statement-cache-capacity=0` 关闭 sqlx 语句缓存。
 ///
 /// 根因：sqlx 缓存仅按 SQL 文本键控，同一 SQL 两次执行的绑定字面量 Rust 类型不同
@@ -137,6 +169,8 @@ pub struct AppConfig {
     pub agent_max_cost_cny: f64,
     /// 移动端点静态 token（[gateway] api-token；None = /api/mobile 全部拒绝，未启用）
     pub gateway_api_token: Option<String>,
+    /// 原型构建链路配置（[prototype]，默认见 PrototypeSection）
+    pub prototype: PrototypeSection,
 }
 
 impl AppConfig {
@@ -170,6 +204,7 @@ impl AppConfig {
             worker: WorkerSection,
             agent: AgentSection,
             llm: LlmConfig,
+            prototype: PrototypeSection,
         }
         #[derive(serde::Deserialize)]
         #[serde(rename_all = "kebab-case", default)]
@@ -280,6 +315,7 @@ impl AppConfig {
             agent_interview_max_turns: file.agent.interview_max_turns,
             agent_max_cost_cny: file.agent.max_cost_cny,
             gateway_api_token: file.gateway.api_token,
+            prototype: file.prototype,
         };
         // 启动期校验 LLM 双表可解析出默认项（配置错误立即失败，不留到首个 job）
         if !cfg.llm.models.is_empty() {
@@ -315,6 +351,7 @@ impl AppConfig {
             agent_interview_max_turns: 6,
             agent_max_cost_cny: 5.0,
             gateway_api_token: std::env::var("GATEWAY_API_TOKEN").ok(),
+            prototype: PrototypeSection::default(),
             llm: LlmConfig {
                 default_provider: Some(llm_provider.clone()),
                 translator_model: None,

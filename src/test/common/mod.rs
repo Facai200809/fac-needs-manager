@@ -387,6 +387,7 @@ pub fn test_cfg(workspace_root: std::path::PathBuf) -> Arc<crate::shared::config
         agent_interview_max_turns: 6,
         agent_max_cost_cny: 5.0,
         gateway_api_token: None,
+        prototype: Default::default(),
         llm: LlmConfig {
             default_provider: Some("mock".to_string()),
             translator_model: None,
