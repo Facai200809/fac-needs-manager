@@ -169,6 +169,9 @@ pub struct WorkerDeps {
 pub struct ThrottledNotifier {
     db: DatabaseConnection,
     project_id: i64,
+    /// delta 事件归属批次（batch=0 原型系统管线用，前端据此把过程流分流到
+    /// 原型抽屉而非聊天流；聊天 run 不标记，payload 无 batch 字段）
+    batch: Option<i32>,
     buf: std::sync::Mutex<Option<(String, String)>>, // (kind, text)
 }
 
@@ -176,11 +179,17 @@ pub struct ThrottledNotifier {
 pub type SinkFn = Arc<dyn Fn(&str, &str) + Send + Sync>;
 
 impl ThrottledNotifier {
-    /// 构造（绑定项目）
+    /// 构造（绑定项目；聊天 run 不带 batch 标记）
     pub fn new(db: &DatabaseConnection, project_id: i64) -> Arc<Self> {
+        Self::with_batch(db, project_id, None)
+    }
+
+    /// 构造（绑定项目 + delta 事件归属批次，batch=0 原型系统管线用）
+    pub fn with_batch(db: &DatabaseConnection, project_id: i64, batch: Option<i32>) -> Arc<Self> {
         Arc::new(Self {
             db: db.clone(),
             project_id,
+            batch,
             buf: std::sync::Mutex::new(None),
         })
     }
@@ -246,7 +255,7 @@ impl ThrottledNotifier {
         let ev = RunEvent {
             project_id: self.project_id,
             kind: EV_AGENT_DELTA.to_string(),
-            payload: json!({ "kind": kind, "text": text }),
+            payload: self.payload(json!({ "kind": kind, "text": text })),
         };
         let db = self.db.clone();
         tokio::spawn(async move {
@@ -261,7 +270,7 @@ impl ThrottledNotifier {
         let ev = RunEvent {
             project_id: self.project_id,
             kind: EV_AGENT_DELTA.to_string(),
-            payload: json!({ "kind": "tool", "name": name }),
+            payload: self.payload(json!({ "kind": "tool", "name": name })),
         };
         let db = self.db.clone();
         tokio::spawn(async move {
@@ -269,6 +278,17 @@ impl ThrottledNotifier {
                 tracing::warn!(error = %e, "AgentDelta 工具通知失败");
             }
         });
+    }
+    /// delta payload 组装：带批次标记时附加 batch 字段（前端分流原型过程流用）
+    fn payload(&self, base: serde_json::Value) -> serde_json::Value {
+        match self.batch {
+            Some(b) => {
+                let mut p = base;
+                p["batch"] = json!(b);
+                p
+            }
+            None => base,
+        }
     }
 }
 
@@ -1050,7 +1070,9 @@ async fn run_prototype_job(
     let seeds_dir = prototype_prompt::write_seeds(&ws).await?;
 
     // 5. 装配：单工具 registry + 系统提示词 + 干净上下文（不继承聊天/旧原型历史，
-    //    输入已装配进提示词）；不挂 sink = agent_delta NOTIFY 抑制
+    //    输入已装配进提示词）；挂 batch=0 节流 sink = 过程流（思考/正文/工具名）
+    //    以 agent_delta 送达前端原型抽屉（聊天页按 batch===0 过滤忽略）
+    let notifier = ThrottledNotifier::with_batch(&deps.db, project_id, Some(0));
     let config = SessionConfig {
         system_prompt: prototype_prompt::build_prototype_system_prompt(&inputs, &seeds_dir),
         workspace_root: deps.cfg.workspace_root.clone(),
@@ -1069,7 +1091,9 @@ async fn run_prototype_job(
     });
     let engine = LoopEngine::new(provider, ToolRegistry::prototype(), Some(store.clone()))
         .with_db(deps.db.clone())
-        .with_llm(Arc::clone(&deps.llm));
+        .with_llm(Arc::clone(&deps.llm))
+        .with_text_sink(notifier.sink())
+        .with_tool_sink(notifier.tool_sink());
     // engine 错误转 Failed 收口，保证事件送达
     // 开工用户消息非空：GLM/Zai 拒绝 system-only messages（1214），且指令显式化
     let outcome = match engine
@@ -1081,6 +1105,8 @@ async fn run_prototype_job(
             error: format!("engine 执行失败: {e:#}"),
         },
     };
+    // 收口前冲出 sink 缓冲（句末标点未触发的残余增量）
+    notifier.flush();
 
     // 6. 收口（run 按 id 直写：finish_run 的 latest_run 按 batch 降序会命中聊天 run，
     //    batch=0 永远排最后，不能用）

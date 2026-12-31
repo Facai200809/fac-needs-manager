@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '@/api'
 import FullPage from '@/components/FullPage'
+import { PrototypeProcessSheet } from '@/components/prototype-process-sheet'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -27,6 +28,8 @@ export default function PrototypePage(props: { selectedProjectId: number | null 
   const [artifacts, setArtifacts] = useState<ArtifactItem[]>([])
   const [generating, setGenerating] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** 生成过程抽屉开关（running 时点按钮打开） */
+  const [processOpen, setProcessOpen] = useState(false)
 
   /** 基线列表（仅 sealed，versionNo 降序）；默认选中最新 sealed */
   const loadBaselines = useCallback(() => {
@@ -121,17 +124,24 @@ export default function PrototypePage(props: { selectedProjectId: number | null 
             )}
             <Button
               size="sm"
-              disabled={pid == null || selectedBaseline == null || running}
-              onClick={() => void generate()}
+              disabled={pid == null || selectedBaseline == null}
+              onClick={() => {
+                // 生成中按钮变"看过程"入口（可点击）；闲时才是生成触发
+                if (running) {
+                  setProcessOpen(true)
+                  return
+                }
+                void generate()
+              }}
               title={
                 baselines.length === 0
                   ? '需先定稿（sealed）一个基线才能生成产品原型'
                   : running
-                    ? '生成进行中'
+                    ? '查看本轮生成的运行过程'
                     : `基于基线 v${baselines.find((b) => b.id === selectedBaseline)?.versionNo ?? ''} 全量生成（覆盖旧原型）`
               }
             >
-              {running ? '生成中…' : '生成产品原型'}
+              {running ? '生成中，点击看过程' : '生成产品原型'}
             </Button>
           </div>
         </div>
@@ -161,6 +171,16 @@ export default function PrototypePage(props: { selectedProjectId: number | null 
           </div>
         )}
       </div>
+
+      {/* 生成过程抽屉：batch=0 过程流（思考/工具/正文）按聊天流方案渲染 */}
+      <PrototypeProcessSheet
+        onOpenChange={setProcessOpen}
+        open={processOpen}
+        phase={stream.phase}
+        streamingText={stream.streamingText}
+        streamingThinking={stream.streamingThinking}
+        turns={stream.streamingTurns}
+      />
     </FullPage>
   )
 }

@@ -418,11 +418,11 @@ export interface RunStartedEvent {
   batch: number
 }
 
-/** agent_delta 事件（按块分型：text/reasoning 文本增量 + tool 即时通知） */
+/** agent_delta 事件（按块分型：text/reasoning 文本增量 + tool 即时通知；batch=0 为原型系统管线过程流） */
 export type AgentDeltaEvent =
-  | { kind: 'text'; text: string }
-  | { kind: 'reasoning'; text: string }
-  | { kind: 'tool'; name: string }
+  | { kind: 'text'; text: string; batch?: number }
+  | { kind: 'reasoning'; text: string; batch?: number }
+  | { kind: 'tool'; name: string; batch?: number }
 
 /** agent_suspended 事件：payload 就是 SuspendedCall 裸数组 */
 export type AgentSuspendedEvent = SuspendedCall[]

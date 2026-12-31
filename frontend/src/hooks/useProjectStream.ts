@@ -453,7 +453,8 @@ export function useProjectStream(projectId: number | null): {
       },
       agent_delta: (e) => {
         const p = parse(e) as AgentDeltaEvent | null
-        if (p) dispatch({ type: 'agent_delta', payload: p })
+        // batch=0 是原型等系统管线 run 的过程流（ADR-021）：对话页零侵入，忽略
+        if (p && !isSystemRun(p)) dispatch({ type: 'agent_delta', payload: p })
       },
       agent_suspended: (e) => {
         const p = parse(e) as AgentSuspendedEvent | null

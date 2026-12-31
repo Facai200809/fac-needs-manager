@@ -1,13 +1,16 @@
 //! usePrototypeStream：主 stream 中 batch=0 系统管线事件的原型页消费切片
 //!
-//! 只关注：run 生命周期（batch===0 过滤）+ artifact_updated（artifactType==='prototype'）。
+//! 只关注：run 生命周期（batch===0 过滤）+ artifact_updated（artifactType==='prototype'）
+//! + agent_delta 过程流（batch===0，原型抽屉渲染 Agent 运行过程）。
 //! 数据流与 useProjectStream 同源（/api/projects/{id}/stream），过滤口径互补——
 //! 对话页忽略 batch=0，本 hook 只收 batch=0；artifact 事件双页共用（原型页按
 //! artifactType 过滤刷新预览）。
 
 import { useEffect, useReducer } from 'react'
 import { streamUrl } from '@/api'
+import type { StreamTurn } from '@/hooks/useProjectStream'
 import type {
+  AgentDeltaEvent,
   ArtifactUpdatedEvent,
   RunFailedEvent,
   RunFinishedEvent,
@@ -23,6 +26,10 @@ interface PrototypeStreamState {
   error: string | null
   /** 最近一次 prototype artifact_updated 事件（覆盖登记后刷新预览） */
   lastArtifactEvent: ArtifactUpdatedEvent | null
+  /** 过程流：已收口回合（工具开跑即定型）+ 当前回合正文/思考增量 */
+  streamingTurns: StreamTurn[]
+  streamingText: string | null
+  streamingThinking: string | null
   connected: boolean
 }
 
@@ -33,12 +40,16 @@ type Action =
   | { type: 'run_finished'; payload: RunFinishedEvent }
   | { type: 'run_failed'; payload: RunFailedEvent }
   | { type: 'artifact'; payload: ArtifactUpdatedEvent }
+  | { type: 'agent_delta'; payload: AgentDeltaEvent }
   | { type: 'reset' }
 
 const initialState: PrototypeStreamState = {
   phase: 'idle',
   error: null,
   lastArtifactEvent: null,
+  streamingTurns: [],
+  streamingText: null,
+  streamingThinking: null,
   connected: false,
 }
 
@@ -49,7 +60,14 @@ function reducer(state: PrototypeStreamState, action: Action): PrototypeStreamSt
     case 'reset':
       return initialState
     case 'run_started':
-      return { ...state, phase: 'running', error: null }
+      return {
+        ...state,
+        phase: 'running',
+        error: null,
+        streamingTurns: [],
+        streamingText: null,
+        streamingThinking: null,
+      }
     case 'run_status': {
       const p = action.payload
       if (p.status === 'running') return { ...state, phase: 'running' }
@@ -73,15 +91,59 @@ function reducer(state: PrototypeStreamState, action: Action): PrototypeStreamSt
           action.payload.status === 'budget_exhausted'
             ? '本轮生成预算耗尽，成果已保存，可重新生成'
             : null,
+        // 终态清流式字段（turns 保留供抽屉回看，直到下轮 run_started 清空）
+        streamingText: null,
+        streamingThinking: null,
       }
     case 'run_failed':
-      return { ...state, phase: 'failed', error: action.payload.error }
+      return {
+        ...state,
+        phase: 'failed',
+        error: action.payload.error,
+        streamingText: null,
+        streamingThinking: null,
+      }
+    case 'agent_delta': {
+      // 过程流累积（与 useProjectStream agent_delta 同构）：工具开跑即定型当前回合
+      const p = action.payload
+      if (p.kind === 'tool') {
+        const text = state.streamingText ?? ''
+        const thinking = state.streamingThinking ?? ''
+        if (text.length === 0 && thinking.length === 0 && state.streamingTurns.length > 0) {
+          // 同回合并行工具：追加到最近一个回合
+          const turns = state.streamingTurns.slice()
+          const last = turns[turns.length - 1]
+          turns[turns.length - 1] = { ...last, tools: [...last.tools, p.name] }
+          return { ...state, streamingTurns: turns }
+        }
+        return {
+          ...state,
+          streamingTurns: [...state.streamingTurns, { text, thinking, tools: [p.name] }],
+          streamingText: null,
+          streamingThinking: null,
+        }
+      }
+      if (p.kind === 'reasoning') {
+        return {
+          ...state,
+          streamingThinking: (state.streamingThinking ?? '') + p.text,
+        }
+      }
+      return { ...state, streamingText: (state.streamingText ?? '') + p.text }
+    }
     case 'artifact':
       return { ...state, lastArtifactEvent: action.payload }
   }
 }
 
-const EVENT_NAMES = ['run_status', 'run_started', 'run_finished', 'run_failed', 'artifact_updated'] as const
+const EVENT_NAMES = [
+  'run_status',
+  'run_started',
+  'run_finished',
+  'run_failed',
+  'artifact_updated',
+  'agent_delta',
+] as const
 
 export function usePrototypeStream(projectId: number | null): PrototypeStreamState {
   const [state, dispatch] = useReducer(reducer, initialState)
@@ -125,6 +187,11 @@ export function usePrototypeStream(projectId: number | null): PrototypeStreamSta
       artifact_updated: (e) => {
         const p = parse(e) as ArtifactUpdatedEvent | null
         if (p && p.artifactType === 'prototype') dispatch({ type: 'artifact', payload: p })
+      },
+      agent_delta: (e) => {
+        const p = parse(e) as AgentDeltaEvent | null
+        // 只收 batch=0 过程流（聊天 run 的 delta 由对话页消费）
+        if (p && p.batch === 0) dispatch({ type: 'agent_delta', payload: p })
       },
     }
     for (const name of EVENT_NAMES) {
