@@ -1,0 +1,2233 @@
+[
+  {
+    "name": "article-cards",
+    "kind": "block",
+    "path": "src/blocks/article-cards/index.tsx",
+    "summary": "A blog grid led by one large featured post, each card with drawn cover art, tags, reading time and author, lifting gently on hover while its cover drifts closer.",
+    "deps": []
+  },
+  {
+    "name": "assistant-app",
+    "kind": "block",
+    "path": "src/blocks/assistant-app/index.tsx",
+    "summary": "A small, complete assistant with chats and projects in the sidebar, files you can attach, and replies that write themselves out word by word.",
+    "deps": [
+      "avatar",
+      "button",
+      "composer",
+      "input-group",
+      "scroll-area",
+      "segmented-control"
+    ]
+  },
+  {
+    "name": "before-after-hero",
+    "kind": "block",
+    "path": "src/blocks/before-after-hero/index.tsx",
+    "summary": "A hero split down the middle: drag the handle and a messy expense spreadsheet turns into a clean, matched ledger row by row, while the headline flips from a week to an afternoon.",
+    "deps": [
+      "button"
+    ]
+  },
+  {
+    "name": "billing-overview",
+    "kind": "block",
+    "path": "src/blocks/billing-overview/index.tsx",
+    "summary": "A billing page in one glance: plan and seats, the next invoice with its cycle progress, a payment card that holds its colours in both themes, usage bars that warn near the limit, and invoices with a one-click retry.",
+    "deps": [
+      "button",
+      "spinner"
+    ]
+  },
+  {
+    "name": "changelog",
+    "kind": "block",
+    "path": "src/blocks/changelog/index.tsx",
+    "summary": "A release timeline with sticky version tags, New / Improved / Fixed chips you can filter by, small drawn media cards instead of screenshots, and a load-more that eases older releases into place.",
+    "deps": [
+      "button"
+    ]
+  },
+  {
+    "name": "checkout-summary",
+    "kind": "block",
+    "path": "src/blocks/checkout-summary/index.tsx",
+    "summary": "A checkout with generic express-pay buttons, delivery options that slide a selection ring, quantity steppers, a promo field that validates, and totals whose digits roll as anything changes.",
+    "deps": [
+      "button",
+      "input"
+    ]
+  },
+  {
+    "name": "city-time",
+    "kind": "block",
+    "path": "src/blocks/city-time/index.tsx",
+    "summary": "A local-time page for any city: a live clock whose digits roll, the sun on today's arc, your working hours against theirs with the best time to meet, and the year's clock changes, all re-computed as you switch cities.",
+    "deps": [
+      "combobox",
+      "segmented-control"
+    ]
+  },
+  {
+    "name": "connector-marketplace",
+    "kind": "block",
+    "path": "src/blocks/connector-marketplace/index.tsx",
+    "summary": "A place to browse the apps that plug into your product: filter by category, search, and connect one through a short permissions step that shows the link being made.",
+    "deps": [
+      "button",
+      "input-group",
+      "spinner"
+    ]
+  },
+  {
+    "name": "dashboard-header",
+    "kind": "block",
+    "path": "src/blocks/dashboard-header/index.tsx",
+    "summary": "The top of a dashboard: three trend cards, a this-period-versus-last chart you can scrub day by day, and a goal ring that fills as sales come in.",
+    "deps": []
+  },
+  {
+    "name": "docs-layout",
+    "kind": "block",
+    "path": "src/blocks/docs-layout/index.tsx",
+    "summary": "A docs page shell: grouped sidebar, readable article with tabbed code and callouts, a reading-progress hairline and a right-hand outline whose marker glides to the section you're reading; the sidebar becomes a drawer on phones.",
+    "deps": [
+      "button"
+    ]
+  },
+  {
+    "name": "faq",
+    "kind": "block",
+    "path": "src/blocks/faq/index.tsx",
+    "summary": "A searchable FAQ with topic tabs and live counts, matches marked in place, answers that open on a smooth measured height, and a copy-link button on every question that deep-links straight to it.",
+    "deps": [
+      "button"
+    ]
+  },
+  {
+    "name": "feature-bento",
+    "kind": "block",
+    "path": "src/blocks/feature-bento/index.tsx",
+    "summary": "A bento grid of feature tiles, each with a tiny working demo (search, shortcuts, version history, a flow, a chart) that wakes up on hover and rests when you leave.",
+    "deps": []
+  },
+  {
+    "name": "first-project",
+    "kind": "block",
+    "path": "src/blocks/first-project/index.tsx",
+    "summary": "The empty Projects page of an app: one line on what projects are for, a Create button with its shortcut, a guide link and three templates.",
+    "deps": [
+      "button",
+      "kbd"
+    ]
+  },
+  {
+    "name": "flags-console",
+    "kind": "block",
+    "path": "src/blocks/flags-console/index.tsx",
+    "summary": "A whole flag console in one piece: search and filter your flags, pick one to edit its targeting rules and rollout per environment, and watch a live log of requests getting their variant, with a marker the moment your change takes effect.",
+    "deps": [
+      "button",
+      "input",
+      "menu",
+      "select",
+      "slider",
+      "switch",
+      "tabs"
+    ]
+  },
+  {
+    "name": "inbox-preview",
+    "kind": "block",
+    "path": "src/blocks/inbox-preview/index.tsx",
+    "summary": "A mail client in one block: unread dots, coloured labels, hover actions, rows you swipe to archive or mark read (with undo), j/k/e shortcuts and a reading pane that slides over the list on phones.",
+    "deps": [
+      "button",
+      "kbd"
+    ]
+  },
+  {
+    "name": "intake-survey",
+    "kind": "block",
+    "path": "src/blocks/intake-survey/index.tsx",
+    "summary": "A one-question-at-a-time onboarding survey: answer with A–D, a quick blink confirms your pick before the next question glides in, multi-select with a limit, an optional free-text step and an editable summary at the end.",
+    "deps": [
+      "button",
+      "kbd"
+    ]
+  },
+  {
+    "name": "kanban-board",
+    "kind": "block",
+    "path": "src/blocks/kanban-board/index.tsx",
+    "summary": "A team board you can really work in: drag cards between columns, add one with a keystroke, filter by label, and open any card for its checklist and notes.",
+    "deps": [
+      "checkbox",
+      "input-group",
+      "switch",
+      "textarea"
+    ]
+  },
+  {
+    "name": "mega-footer",
+    "kind": "block",
+    "path": "src/blocks/mega-footer/index.tsx",
+    "summary": "A full site footer: link columns with little badges, a one-field digest signup, a live status pill, language and theme switches, a legal row, and an oversized wordmark fading into the floor.",
+    "deps": [
+      "select"
+    ]
+  },
+  {
+    "name": "newsletter-cta",
+    "kind": "block",
+    "path": "src/blocks/newsletter-cta/index.tsx",
+    "summary": "An email capture that checks as you go, catches gmial-style typos, shakes once on a bad address, then morphs into a success note while your avatar joins the stack and the reader count rolls up by one.",
+    "deps": [
+      "button"
+    ]
+  },
+  {
+    "name": "not-found",
+    "kind": "block",
+    "path": "src/blocks/not-found/index.tsx",
+    "summary": "A 404 with a compass that dithers between headings until you move your mouse or start searching, plus a did-you-mean fix for the typo, inline search and popular links.",
+    "deps": [
+      "button",
+      "input-group"
+    ]
+  },
+  {
+    "name": "notification-matrix",
+    "kind": "block",
+    "path": "src/blocks/notification-matrix/index.tsx",
+    "summary": "Events down the side, email, push and in-app across the top: group checkboxes that go half-checked, locked security rows with a reason, edited cells that glow, and a save bar that floats in only when something changed.",
+    "deps": [
+      "button",
+      "checkbox",
+      "switch",
+      "tooltip"
+    ]
+  },
+  {
+    "name": "pour-hero",
+    "kind": "block",
+    "path": "src/blocks/pour-hero/index.tsx",
+    "summary": "A hero whose headline drips in as lime liquid: drops pinch off the top edge, splash on landing and set into real, selectable type, with a droplet button that squashes and splashes when pressed.",
+    "deps": []
+  },
+  {
+    "name": "pricing-table",
+    "kind": "block",
+    "path": "src/blocks/pricing-table/index.tsx",
+    "summary": "Three plans side by side with a monthly or yearly toggle that rolls each price into place, and a full feature table that folds out underneath.",
+    "deps": [
+      "button",
+      "collapsible"
+    ]
+  },
+  {
+    "name": "quote-wall",
+    "kind": "block",
+    "path": "src/blocks/quote-wall/index.tsx",
+    "summary": "Customer quotes stacked in columns that drift past in opposite directions and settle the moment you stop to read one.",
+    "deps": []
+  },
+  {
+    "name": "request-access",
+    "kind": "block",
+    "path": "src/blocks/request-access/index.tsx",
+    "summary": "The page you hit when a doc is private: who you are signed in as, a switch-account menu, an optional note and a Request access button.",
+    "deps": [
+      "button",
+      "label",
+      "menu",
+      "textarea"
+    ]
+  },
+  {
+    "name": "sales-overview",
+    "kind": "block",
+    "path": "src/blocks/sales-overview/index.tsx",
+    "summary": "A year of sales on one page: pick a number up top and the monthly chart, best sellers and channel split all follow it, with a line or bar view to taste.",
+    "deps": []
+  },
+  {
+    "name": "sign-in-card",
+    "kind": "block",
+    "path": "src/blocks/sign-in-card/index.tsx",
+    "summary": "Email and password sign-in with a peek toggle, a one-tap switch to magic links, passkey and SSO buttons, a gentle shake on errors and a calm check-your-inbox state.",
+    "deps": [
+      "button",
+      "input",
+      "input-group",
+      "spinner"
+    ]
+  },
+  {
+    "name": "something-went-wrong",
+    "kind": "block",
+    "path": "src/blocks/something-went-wrong/index.tsx",
+    "summary": "An app error page with a small 1-bit dithered ?!",
+    "deps": [
+      "button",
+      "collapsible"
+    ]
+  },
+  {
+    "name": "split-sign-up",
+    "kind": "block",
+    "path": "src/blocks/split-sign-up/index.tsx",
+    "summary": "A two-panel sign-up: the form validates as you go (live email check, password rules that tick off, a strength bar) beside a product glimpse and rotating customer quotes that fold below on phones.",
+    "deps": [
+      "button",
+      "checkbox",
+      "input-group",
+      "spinner"
+    ]
+  },
+  {
+    "name": "stats-band",
+    "kind": "block",
+    "path": "src/blocks/stats-band/index.tsx",
+    "summary": "A band of big figures that count up once when it scrolls into view, sitting on a hairline ruler that draws itself in, with labels and captions on a steady divider rhythm.",
+    "deps": []
+  },
+  {
+    "name": "status-page",
+    "kind": "block",
+    "path": "src/blocks/status-page/index.tsx",
+    "summary": "A public status page: a banner that names what's wrong, 90 days of uptime bars you can scrub with mouse or arrow keys, an incident timeline, and an inline subscribe form.",
+    "deps": [
+      "button",
+      "input"
+    ]
+  },
+  {
+    "name": "tally-hero",
+    "kind": "block",
+    "path": "src/blocks/tally-hero/index.tsx",
+    "summary": "A hero led by one giant figure that rolls up digit by digit as the itemised statement beneath it prints line by line, landing on a total that matches, with a period switch that re-tallies both.",
+    "deps": [
+      "button",
+      "segmented-control"
+    ]
+  },
+  {
+    "name": "team-grid",
+    "kind": "block",
+    "path": "src/blocks/team-grid/index.tsx",
+    "summary": "Team cards with tinted initials portraits, roles and a ticking local clock; hover, focus or tap one and a short bio with links slides over, plus a team filter and a we're-hiring card.",
+    "deps": []
+  },
+  {
+    "name": "two-step-setup",
+    "kind": "block",
+    "path": "src/blocks/two-step-setup/index.tsx",
+    "summary": "Turn on authenticator-app 2FA in three calm steps: scan a coded QR or copy the setup key, type the six digits, then copy or download backup codes before you can finish.",
+    "deps": [
+      "button",
+      "checkbox",
+      "otp-field"
+    ]
+  },
+  {
+    "name": "versus-table",
+    "kind": "block",
+    "path": "src/blocks/versus-table/index.tsx",
+    "summary": "An us-versus-the-old-way comparison with one raised, highlighted column, ticks that pop in as you scroll, a header that sticks, and a phone layout that compares against one rival at a time.",
+    "deps": [
+      "button"
+    ]
+  },
+  {
+    "name": "waitlist",
+    "kind": "block",
+    "path": "src/blocks/waitlist/index.tsx",
+    "summary": "A join-the-line card: your position rolls down digit by digit, a referral link to copy, and friends who sign up drop into slots while you jump toward the next wave.",
+    "deps": [
+      "button",
+      "input"
+    ]
+  },
+  {
+    "name": "wordmark-ticker",
+    "kind": "block",
+    "path": "src/blocks/wordmark-ticker/index.tsx",
+    "summary": "A quiet strip of customer wordmarks that eases to a stop under your cursor, flings when you drag it, and pauses with a click.",
+    "deps": []
+  },
+  {
+    "name": "access-pass",
+    "kind": "component",
+    "path": "src/components/access-pass.tsx",
+    "summary": "When an agent wants more access it hands you a boarding pass that says who, what and why; pick once, an hour or always, approve, and the stub tears off along the perforation into a little pass with a countdown and Revoke.",
+    "deps": [
+      "button",
+      "segmented-control"
+    ]
+  },
+  {
+    "name": "account-card",
+    "kind": "component",
+    "path": "src/components/account-card.tsx",
+    "summary": "The card behind your avatar: who you're signed in as, how far your profile has come and the one step to do next, plus your menu and theme.",
+    "deps": [
+      "kbd",
+      "segmented-control"
+    ]
+  },
+  {
+    "name": "alert-rules",
+    "kind": "component",
+    "path": "src/components/alert-rules.tsx",
+    "summary": "An alert you write as a sentence: when error rate is above 2% for at least 5 minutes, only for checkout in production, page the on-call.",
+    "deps": [
+      "button",
+      "input",
+      "select",
+      "switch"
+    ]
+  },
+  {
+    "name": "backseat",
+    "kind": "component",
+    "path": "src/components/backseat.tsx",
+    "summary": "Nudge an agent while it works: type a note and it joins the plan as soon as the current step wraps up, or hit Interrupt to stop it right where it is.",
+    "deps": [
+      "badge",
+      "button"
+    ]
+  },
+  {
+    "name": "bklit-area-chart",
+    "kind": "component",
+    "path": "src/components/charts/area-chart.tsx",
+    "summary": "bklit's area chart in a revenue card: a soft gradient fill, a 7/30/90-day switch, and a headline that follows your cursor to read out any day.",
+    "deps": []
+  },
+  {
+    "name": "bklit-bar-chart",
+    "kind": "component",
+    "path": "src/components/charts/bar-chart.tsx",
+    "summary": "bklit's bar chart breaking monthly cloud spend into compute, storage and network against a budget line, with a switch that regroups the stack side by side and a tooltip that totals each month.",
+    "deps": []
+  },
+  {
+    "name": "bklit-candlestick-chart",
+    "kind": "component",
+    "path": "src/components/charts/candlestick-chart.tsx",
+    "summary": "bklit's candlestick chart as a stock card: green and red sessions, a crosshair that takes the colour of the candle under it, OHLC in the tooltip and a 1M/3M range switch.",
+    "deps": []
+  },
+  {
+    "name": "bklit-choropleth-chart",
+    "kind": "component",
+    "path": "src/components/charts/choropleth/choropleth-chart.tsx",
+    "summary": "bklit's choropleth chart shading a world map by visitors per country, with a hover tooltip, a colour key, a top-countries list underneath, and proper loading and retry states while the map loads.",
+    "deps": []
+  },
+  {
+    "name": "bklit-composed-chart",
+    "kind": "component",
+    "path": "src/components/charts/composed-chart.tsx",
+    "summary": "bklit's composed chart pairing weekly order bars with a rolling-average line on one time axis, so the noise and the trend read together in a single tooltip.",
+    "deps": []
+  },
+  {
+    "name": "bklit-funnel-chart",
+    "kind": "component",
+    "path": "src/components/charts/funnel-chart.tsx",
+    "summary": "bklit's layered funnel chart walking visitors to paid: switch weeks to compare, hover a stage to see how many it kept and lost, and the biggest drop-off is called out underneath.",
+    "deps": []
+  },
+  {
+    "name": "bklit-gauge-chart",
+    "kind": "component",
+    "path": "src/components/charts/gauge.tsx",
+    "summary": "bklit's notched gauge reading out an SLO error budget per service: switch services and the number rolls while the notches refill, turning green, amber or red as the budget burns.",
+    "deps": []
+  },
+  {
+    "name": "bklit-heatmap-chart",
+    "kind": "component",
+    "path": "src/components/charts/heatmap/heatmap-chart.tsx",
+    "summary": "bklit's calendar heatmap counting production deploys per day: quiet weekends, a visible change freeze, the busiest weekday up top, and a Less-to-More legend that dims in step with the cell you hover.",
+    "deps": []
+  },
+  {
+    "name": "bklit-line-chart",
+    "kind": "component",
+    "path": "src/components/charts/line-chart.tsx",
+    "summary": "bklit's line chart comparing weekly active users with last year: a quiet grey line for 2025, a dashed tail for this week's projection, and a legend that toggles the comparison.",
+    "deps": []
+  },
+  {
+    "name": "bklit-live-line-chart",
+    "kind": "component",
+    "path": "src/components/charts/live-line-chart.tsx",
+    "summary": "bklit's live line chart streaming requests per second: the line glides in as each sample lands, a value badge rides the tip, you can scrub back to any second, and pause freezes the window to read it.",
+    "deps": []
+  },
+  {
+    "name": "bklit-pie-chart",
+    "kind": "component",
+    "path": "src/components/charts/pie-chart.tsx",
+    "summary": "bklit's pie chart as a storage donut: slices grow on hover, the centre rolls to the slice you're on, and the legend list and the chart highlight each other both ways.",
+    "deps": []
+  },
+  {
+    "name": "bklit-radar-chart",
+    "kind": "component",
+    "path": "src/components/charts/radar-chart.tsx",
+    "summary": "bklit's radar chart comparing two models across six evals: the big model's reach against the small one's speed and cost, with a legend that lifts one polygon and reads out its scores.",
+    "deps": []
+  },
+  {
+    "name": "bklit-ring-chart",
+    "kind": "component",
+    "path": "src/components/charts/ring-chart.tsx",
+    "summary": "bklit's ring chart tracking quarterly revenue targets: one ring per goal, a centre that switches to the ring you hover, and a legend that lights up its ring in return.",
+    "deps": []
+  },
+  {
+    "name": "bklit-sankey-chart",
+    "kind": "component",
+    "path": "src/components/charts/sankey/sankey-chart.tsx",
+    "summary": "bklit's sankey chart following a month of sessions from each channel to paid, trial ended or bounced, with gradient links that light up every path through what you hover and a tooltip that gives each flow's share.",
+    "deps": []
+  },
+  {
+    "name": "bklit-scatter-chart",
+    "kind": "component",
+    "path": "src/components/charts/scatter-chart.tsx",
+    "summary": "bklit's scatter chart as a CI strip plot: every build a jittered dot, green under a dashed target line and red over it, with the commit and branch in the tooltip and p50/p95 up top.",
+    "deps": []
+  },
+  {
+    "name": "bklit-sparkline",
+    "kind": "component",
+    "path": "src/components/charts/sparkline.tsx",
+    "summary": "bklit's sparklines in a four-tile KPI overview: area, line and bar minis coloured by whether the trend is good, with each tile's number following your cursor to any day.",
+    "deps": []
+  },
+  {
+    "name": "bklit-sunburst-chart",
+    "kind": "component",
+    "path": "src/components/charts/sunburst-chart.tsx",
+    "summary": "bklit's sunburst chart breaking a month of cloud costs down by team and service: click a team or its chip to zoom in, read any slice in the header, and step back out with the path above or the centre.",
+    "deps": []
+  },
+  {
+    "name": "branch-graph",
+    "kind": "component",
+    "path": "src/components/branch-graph.tsx",
+    "summary": "A git log drawn as a graph: each branch gets its own coloured lane, merges sweep in on smooth curves, refs and tags sit on their commits, and hovering a row slides a detail card along with you.",
+    "deps": []
+  },
+  {
+    "name": "browser-tabs",
+    "kind": "component",
+    "path": "src/components/browser-tabs.tsx",
+    "summary": "A browser tab strip: drag tabs to reorder, close one and its neighbours slide in under your pointer, pin from the right-click menu, and scroll when the strip overflows.",
+    "deps": [
+      "context-menu"
+    ]
+  },
+  {
+    "name": "card-pile",
+    "kind": "component",
+    "path": "src/components/card-pile.tsx",
+    "summary": "Notifications stacked like a small deck of cards: flick the top one away, or press Delete, and the next one steps forward.",
+    "deps": [
+      "button"
+    ]
+  },
+  {
+    "name": "cart-drawer",
+    "kind": "component",
+    "path": "src/components/cart-drawer.tsx",
+    "summary": "A slide-over bag with quantity steppers, line totals and subtotal that roll digit by digit, a free-shipping bar that fills as you add, and a friendly empty state.",
+    "deps": [
+      "button"
+    ]
+  },
+  {
+    "name": "chat-branches",
+    "kind": "component",
+    "path": "src/components/chat-branches.tsx",
+    "summary": "A conversation you can fork from any message, with a little branch map up top that shows every path you tried and hops between them in one click.",
+    "deps": []
+  },
+  {
+    "name": "code-block",
+    "kind": "component",
+    "path": "src/components/code-block.tsx",
+    "summary": "A code viewer with file tabs, hand-rolled syntax colour, click-to-highlight lines, a diff view that works out the +/− itself, wrap and copy, and long files that fold behind a fade.",
+    "deps": [
+      "toggle",
+      "tooltip"
+    ]
+  },
+  {
+    "name": "code-entry",
+    "kind": "component",
+    "path": "src/components/code-entry.tsx",
+    "summary": "A six-digit code field with a ring that glides from slot to slot, room to paste the whole code, a small shake when it's wrong and slots that flow together into a “Verified” pill when it's right.",
+    "deps": [
+      "spinner"
+    ]
+  },
+  {
+    "name": "cohort-grid",
+    "kind": "component",
+    "path": "src/components/cohort-grid.tsx",
+    "summary": "A retention triangle by signup week: hover or arrow through any cell to light its row and column, read it against the average, and flip between percentages and head counts.",
+    "deps": [
+      "tabs"
+    ]
+  },
+  {
+    "name": "colour-field",
+    "kind": "component",
+    "path": "src/components/colour-field.tsx",
+    "summary": "An OKLCH colour picker that shows you the real shape of sRGB for each hue, tells you how the colour reads on white and black, and copies it as OKLCH or hex.",
+    "deps": [
+      "button"
+    ]
+  },
+  {
+    "name": "connection-card",
+    "kind": "component",
+    "path": "src/components/connection-card.tsx",
+    "summary": "Everything one connected service needs on a single card, its key, its site and its time zone, with a save bar that only turns up once you've changed something.",
+    "deps": [
+      "button",
+      "input-group",
+      "kbd",
+      "select",
+      "spinner",
+      "switch"
+    ]
+  },
+  {
+    "name": "connection-lost",
+    "kind": "component",
+    "path": "src/components/connection-lost.tsx",
+    "summary": "An offline banner for apps: it counts the changes kept on the device, rolls a retry countdown with backoff, shows liquid dots while reconnecting, then turns into Back online with a drawn check and slides away.",
+    "deps": [
+      "button"
+    ]
+  },
+  {
+    "name": "connector-search",
+    "kind": "component",
+    "path": "src/components/connector-search.tsx",
+    "summary": "Type to find a service, step through with the arrow keys, and open one to check how its sync is doing or connect it right there.",
+    "deps": [
+      "badge",
+      "button",
+      "kbd"
+    ]
+  },
+  {
+    "name": "constellation",
+    "kind": "component",
+    "path": "src/components/constellation.tsx",
+    "summary": "Your agents and the tools they reach for, drawn as a small constellation: each call and its answer travel the line as a spark, busy lines glow brighter, and an agent that needs you turns amber with Approve right underneath.",
+    "deps": [
+      "button"
+    ]
+  },
+  {
+    "name": "conveyor",
+    "kind": "component",
+    "path": "src/components/conveyor.tsx",
+    "summary": "A job queue on a little conveyor belt: jobs drop on, ride into whichever worker frees up and land in Done or Failed, and when a rate limit hits the belt stops while the backlog chart shows the pile-up and the drain.",
+    "deps": []
+  },
+  {
+    "name": "coupon-field",
+    "kind": "component",
+    "path": "src/components/coupon-field.tsx",
+    "summary": "A promo code field that checks your code, then either folds it into a tag while the savings line slides in and the total rolls down, or shakes once and says exactly why it failed.",
+    "deps": [
+      "spinner"
+    ]
+  },
+  {
+    "name": "credit-gauge",
+    "kind": "component",
+    "path": "src/components/credit-gauge.tsx",
+    "summary": "See where this month's credits went: a split bar by category with a warning line and a hard limit, daily spend against budget, and a plan button that gets more insistent as you close in on the cap.",
+    "deps": [
+      "badge",
+      "button"
+    ]
+  },
+  {
+    "name": "cron-builder",
+    "kind": "component",
+    "path": "src/components/cron-builder.tsx",
+    "summary": "Edit a cron expression field by field or with friendly controls, read it back as a plain sentence, see the next five runs in your timezone update as you type, and get told exactly why a schedule is invalid or can never run.",
+    "deps": [
+      "tabs"
+    ]
+  },
+  {
+    "name": "departures",
+    "kind": "component",
+    "path": "src/components/departures.tsx",
+    "summary": "An airport departures board for your agents: each row flips letter by letter as work boards, runs, gets delayed or lands, hand-offs show as connecting flights, and the one waiting on you glows amber with an Approve button.",
+    "deps": [
+      "button"
+    ]
+  },
+  {
+    "name": "deploy-pipeline",
+    "kind": "component",
+    "path": "src/components/deploy-pipeline.tsx",
+    "summary": "Install, build, test and deploy as stages that light up and connect as they pass, live timers, a log peek that follows the running stage, a failed stage you can retry in place, and the preview URL as a chip when it’s ready.",
+    "deps": [
+      "button"
+    ]
+  },
+  {
+    "name": "donut-legend",
+    "kind": "component",
+    "path": "src/components/donut-legend.tsx",
+    "summary": "A donut and its legend wired both ways: point at a slice or a row and the slice swells, the rest step back and the centre figure rolls to it; click a row to take it out of the total.",
+    "deps": []
+  },
+  {
+    "name": "draft-review",
+    "kind": "component",
+    "path": "src/components/draft-review.tsx",
+    "summary": "An email the assistant wrote for you to check before it goes: change who it's to or how it sounds, tweak the words, and send with a few seconds to take it back.",
+    "deps": [
+      "button",
+      "segmented-control"
+    ]
+  },
+  {
+    "name": "drift-chart",
+    "kind": "component",
+    "path": "src/components/drift-chart.tsx",
+    "summary": "An agent's plan drawn as dashed outlines with the real work filling in over them: when a step runs long it spills into amber, nudges everything after it to the right and drags the finish line with it.",
+    "deps": []
+  },
+  {
+    "name": "drip-badge",
+    "kind": "component",
+    "path": "src/components/drip-badge.tsx",
+    "summary": "A notification count made of liquid: a new one makes a droplet drip off the bottom, reading one pinches a piece off the side, and the number rolls either way.",
+    "deps": []
+  },
+  {
+    "name": "drip-tabs",
+    "kind": "component",
+    "path": "src/components/drip-tabs.tsx",
+    "summary": "Vertical settings tabs where the highlight runs down the rail like a bead of water, trailing a little drop that catches up and sinks back in.",
+    "deps": []
+  },
+  {
+    "name": "droplet-button",
+    "kind": "component",
+    "path": "src/components/droplet-button.tsx",
+    "summary": "A pill button that squashes when you press it and, as you let go, flicks a little crown of droplets from right where you pressed, then swallows them back up.",
+    "deps": []
+  },
+  {
+    "name": "env-editor",
+    "kind": "component",
+    "path": "src/components/env-editor.tsx",
+    "summary": "Environment variables as a table with a column per environment: secrets masked until you reveal them, click-to-edit cells, paste a whole .env to bulk import, and every unsaved edit tinted until you save or discard.",
+    "deps": [
+      "button",
+      "select",
+      "tooltip"
+    ]
+  },
+  {
+    "name": "facets",
+    "kind": "component",
+    "path": "src/components/facets.tsx",
+    "summary": "Filters tucked into collapsible checkbox groups and echoed above as chips you can pop off one by one, with search, Clear all and full arrow-key control.",
+    "deps": [
+      "checkbox"
+    ]
+  },
+  {
+    "name": "file-tree",
+    "kind": "component",
+    "path": "src/components/file-tree.tsx",
+    "summary": "A project tree that feels like your editor: arrow keys to open folders, git changes marked in colour, F2 to rename and drag to tidy things up.",
+    "deps": [
+      "kbd"
+    ]
+  },
+  {
+    "name": "fill-in-prompts",
+    "kind": "component",
+    "path": "src/components/fill-in-prompts.tsx",
+    "summary": "Saved prompts you fill in right inside the sentence, each blank growing with its text in its own colour, with quick picks for common answers and a Use button that waits until every gap is filled.",
+    "deps": [
+      "button"
+    ]
+  },
+  {
+    "name": "filter-bar",
+    "kind": "component",
+    "path": "src/components/filter-bar.tsx",
+    "summary": "Linear-style filter chips you build from one menu: Status is not Done, Labels include Bug, Assignee is me.",
+    "deps": [
+      "button",
+      "kbd",
+      "menu",
+      "tooltip"
+    ]
+  },
+  {
+    "name": "flag-board",
+    "kind": "component",
+    "path": "src/components/flag-board.tsx",
+    "summary": "Feature flags per environment: flip a flag, drag its rollout and see how many people that is, target segments with chips, and a kill switch you have to press and hold, with undo, before it turns everything off.",
+    "deps": [
+      "button",
+      "menu",
+      "slider",
+      "switch",
+      "tabs"
+    ]
+  },
+  {
+    "name": "flag-playground",
+    "kind": "component",
+    "path": "src/components/flag-playground.tsx",
+    "summary": "Paste a user as JSON and watch every flag decide, rule by rule: each condition ticks or crosses, the winning rule lights up, later ones grey out, and the served variant swaps in.",
+    "deps": [
+      "textarea"
+    ]
+  },
+  {
+    "name": "flag-targeting",
+    "kind": "component",
+    "path": "src/components/flag-targeting.tsx",
+    "summary": "Targeting rules for a feature flag, per environment: if beta and in Europe serve the new checkout, roll out to 10% of everyone else, fall back when it's off, and see who gets what across 2,000 simulated users while you edit.",
+    "deps": [
+      "button",
+      "input",
+      "menu",
+      "select",
+      "slider",
+      "switch",
+      "tabs"
+    ]
+  },
+  {
+    "name": "flame-profile",
+    "kind": "component",
+    "path": "src/components/flame-profile.tsx",
+    "summary": "An agent run as a flame graph, one stacked frame per call and as wide as it took; switch the lens to tokens or cost and the frames spring to their new sizes, click any frame to zoom in, and the slowest one is flagged for you.",
+    "deps": [
+      "segmented-control"
+    ]
+  },
+  {
+    "name": "footnoted-answer",
+    "kind": "component",
+    "path": "src/components/footnoted-answer.tsx",
+    "summary": "An answer whose footnotes really point somewhere: hover a number and its sentence lights up in the source's colour, click it and the quoted passage unfolds with the matching words marked.",
+    "deps": []
+  },
+  {
+    "name": "funnel",
+    "kind": "component",
+    "path": "src/components/funnel.tsx",
+    "summary": "A conversion funnel where each bar keeps a hatched ghost of what the step before had, so drop-off reads at a glance; flip between counts and percentages and hover a step for its channel split.",
+    "deps": [
+      "tabs"
+    ]
+  },
+  {
+    "name": "ghostwriters",
+    "kind": "component",
+    "path": "src/components/ghostwriters.tsx",
+    "summary": "A shared draft with a few ghostwriters in it: each agent's cursor glides in with its name, picks a phrase and types its suggestion right there in the text, and you keep or toss each one, or let them settle on their own.",
+    "deps": [
+      "badge",
+      "button"
+    ]
+  },
+  {
+    "name": "go-no-go",
+    "kind": "component",
+    "path": "src/components/go-no-go.tsx",
+    "summary": "A clear yes or no for risky agent actions that shows the exact command or diff, answers to Y and N, and folds into a one-line receipt you can undo.",
+    "deps": [
+      "badge",
+      "button",
+      "kbd"
+    ]
+  },
+  {
+    "name": "handoff-card",
+    "kind": "component",
+    "path": "src/components/handoff-card.tsx",
+    "summary": "Pass work to a teammate with the summary, open questions and links in one card; when they accept, it flips over to show who owns it now.",
+    "deps": [
+      "button"
+    ]
+  },
+  {
+    "name": "incident-banner",
+    "kind": "component",
+    "path": "src/components/incident-banner.tsx",
+    "summary": "A dismissible status banner that moves through investigating, identified, monitoring and resolved: its colour, icon and progress track change with each update, and the timeline unfolds underneath.",
+    "deps": [
+      "button"
+    ]
+  },
+  {
+    "name": "invite-teammates",
+    "kind": "component",
+    "path": "src/components/invite-teammates.tsx",
+    "summary": "Paste a whole list of emails and they sort themselves into chips, each with its own role, with typos caught before anyone gets a broken invite.",
+    "deps": [
+      "button",
+      "menu",
+      "select",
+      "switch"
+    ]
+  },
+  {
+    "name": "json-explorer",
+    "kind": "component",
+    "path": "src/components/json-explorer.tsx",
+    "summary": "A JSON tree you can actually read: types in colour, key and item counts, inline previews of folded branches, copy-any-path, and a search that opens the tree down to every match and steps through them.",
+    "deps": [
+      "input-group",
+      "tooltip"
+    ]
+  },
+  {
+    "name": "latency-histogram",
+    "kind": "component",
+    "path": "src/components/latency-histogram.tsx",
+    "summary": "Request latency as a histogram with p50, p95 and p99 marked on it; drag a brush across the bars (or Shift-arrow) to see how many requests fall in any window.",
+    "deps": [
+      "tabs"
+    ]
+  },
+  {
+    "name": "launch-list",
+    "kind": "component",
+    "path": "src/components/launch-list.tsx",
+    "summary": "A getting-started list in tidy groups with a ring that fills as you go, where each task ticks and strikes through once it's done.",
+    "deps": []
+  },
+  {
+    "name": "launcher",
+    "kind": "component",
+    "path": "src/components/launcher.tsx",
+    "summary": "A search button that grows into a keyboard launcher, with grouped actions and their shortcuts, your recent picks, a highlight that glides as you arrow through and pages you can step into.",
+    "deps": [
+      "kbd"
+    ]
+  },
+  {
+    "name": "leaderboard",
+    "kind": "component",
+    "path": "src/components/leaderboard.tsx",
+    "summary": "A ranked list that reshuffles itself when scores land: rows glide to their new places, gains flash beside the rolling totals, and your own row stays pinned below with the gap to the next person.",
+    "deps": []
+  },
+  {
+    "name": "limit-reached",
+    "kind": "component",
+    "path": "src/components/limit-reached.tsx",
+    "summary": "An in-app quota state for when a team runs out of AI runs: a full meter, a countdown to the reset with rolling digits, what still works and what's paused, and an upgrade that rescales the meter in place.",
+    "deps": [
+      "button"
+    ]
+  },
+  {
+    "name": "liquid-checkbox",
+    "kind": "component",
+    "path": "src/components/liquid-checkbox.tsx",
+    "summary": "A checkbox that fills with a little pour of liquid before the tick draws in, and drains when you uncheck it.",
+    "deps": []
+  },
+  {
+    "name": "liquid-progress",
+    "kind": "component",
+    "path": "src/components/liquid-progress.tsx",
+    "summary": "A progress bar filled with liquid: each jump surges forward and the rounded front wobbles before it settles, and when there's no telling how long it'll take, a slug of it sloshes end to end.",
+    "deps": []
+  },
+  {
+    "name": "liquid-segments",
+    "kind": "component",
+    "path": "src/components/liquid-segments.tsx",
+    "summary": "A row of options where the selected pill is a soft blob that stretches, splits and joins back up as it slides, and you can drag it straight to the one you want.",
+    "deps": []
+  },
+  {
+    "name": "liquid-slider",
+    "kind": "component",
+    "path": "src/components/liquid-slider.tsx",
+    "summary": "A range slider whose thumb is a droplet: it stretches when you drag fast, melts into the filled track, and buds off a little value bubble while you hold it.",
+    "deps": []
+  },
+  {
+    "name": "liquid-switch",
+    "kind": "component",
+    "path": "src/components/liquid-switch.tsx",
+    "summary": "A toggle whose thumb stretches as it crosses, trails two droplets behind it and swallows them back up the moment it lands.",
+    "deps": []
+  },
+  {
+    "name": "live-poll",
+    "kind": "component",
+    "path": "src/components/live-poll.tsx",
+    "summary": "Write a poll right in the thread, then watch it fill: bars spring to their share as votes land, your pick stays marked, and closing it locks in the winner.",
+    "deps": [
+      "button"
+    ]
+  },
+  {
+    "name": "log-stream",
+    "kind": "component",
+    "path": "src/components/log-stream.tsx",
+    "summary": "Live logs that stay readable: level filters with counts, search that highlights as it filters, pause and follow with a “new lines” pill, and bursts of the same error folded into one “12 similar” row.",
+    "deps": []
+  },
+  {
+    "name": "magnify-dock",
+    "kind": "component",
+    "path": "src/components/magnify-dock.tsx",
+    "summary": "An app dock that swells under your pointer on a stiff spring, bounces apps as they launch, marks running ones with a dot, and works from the keyboard too.",
+    "deps": []
+  },
+  {
+    "name": "mention-picker",
+    "kind": "component",
+    "path": "src/components/mention-picker.tsx",
+    "summary": "Type @ in a message and a picker opens right at the caret with people, files and channels; what you pick lands as a token that moves and deletes as one piece.",
+    "deps": []
+  },
+  {
+    "name": "metric-card",
+    "kind": "component",
+    "path": "src/components/metric-card.tsx",
+    "summary": "One number with its own hand-drawn chart: switch the range and the lines reshape, scrub with a pointer or the arrow keys for exact figures, and the headline follows wherever you are.",
+    "deps": [
+      "tabs"
+    ]
+  },
+  {
+    "name": "milestone-rail",
+    "kind": "component",
+    "path": "src/components/milestone-rail.tsx",
+    "summary": "Your onboarding steps on a vertical rail that fills in as each one is done, with a progress bar and percentage keeping count up top.",
+    "deps": [
+      "button"
+    ]
+  },
+  {
+    "name": "mini-sheet",
+    "kind": "component",
+    "path": "src/components/mini-sheet.tsx",
+    "summary": "A pocket spreadsheet on coss ui table styles: drag or shift-select a range, type to edit, copy and paste straight from your sheets app, sort with rows that slide into order, and undo any of it.",
+    "deps": [
+      "button",
+      "kbd",
+      "table"
+    ]
+  },
+  {
+    "name": "model-switcher",
+    "kind": "component",
+    "path": "src/components/model-switcher.tsx",
+    "summary": "A model menu that helps you choose: hover a model to compare speed, quality and cost, turn on thinking to set the effort, and watch latency and price count to their new values, inline or from a pill trigger.",
+    "deps": [
+      "popover",
+      "slider",
+      "switch"
+    ]
+  },
+  {
+    "name": "money-input",
+    "kind": "component",
+    "path": "src/components/money-input.tsx",
+    "summary": "An amount field that groups digits as you type without ever losing your caret, follows each currency's own rules (yes, lakh grouping and zero-decimal yen), and keeps the limits in view.",
+    "deps": [
+      "menu"
+    ]
+  },
+  {
+    "name": "no-results",
+    "kind": "component",
+    "path": "src/components/no-results.tsx",
+    "summary": "A search that comes up empty: it repeats the query, suggests the spelling fix, names the filter that is hiding matches and offers popular searches.",
+    "deps": [
+      "button",
+      "input-group",
+      "menu"
+    ]
+  },
+  {
+    "name": "notification-centre",
+    "kind": "component",
+    "path": "src/components/notification-centre.tsx",
+    "summary": "A bell whose panel grows out of it: tabs for all, mentions and unread, grouped by day, approve requests inline, archive with undo and a badge that rolls as you read.",
+    "deps": [
+      "button",
+      "tabs"
+    ]
+  },
+  {
+    "name": "nudge",
+    "kind": "component",
+    "path": "src/components/nudge.tsx",
+    "summary": "One clear suggestion with an honest read on how sure it is, a couple of alternatives a tap away, and a short window to undo once you accept.",
+    "deps": [
+      "button"
+    ]
+  },
+  {
+    "name": "order-tracker",
+    "kind": "component",
+    "path": "src/components/order-tracker.tsx",
+    "summary": "A shipment card with a live ETA, a step rail whose current stop gently pulses, carrier scans that slide in as they arrive, and a small spray of confetti when it lands.",
+    "deps": []
+  },
+  {
+    "name": "overflow-breadcrumb",
+    "kind": "component",
+    "path": "src/components/overflow-breadcrumb.tsx",
+    "summary": "Breadcrumbs that fold their middle crumbs into a menu as space runs out and unfold as it returns, with a last crumb you can rename in place.",
+    "deps": [
+      "menu"
+    ]
+  },
+  {
+    "name": "password-strength",
+    "kind": "component",
+    "path": "src/components/password-strength.tsx",
+    "summary": "A password field that explains itself: it spots common words, years and keyboard runs, says how long a crack would take, and ticks off what's left in plain words.",
+    "deps": []
+  },
+  {
+    "name": "payment-failed",
+    "kind": "component",
+    "path": "src/components/payment-failed.tsx",
+    "summary": "A billing state for a declined renewal that names the card and the reason, counts down the grace period, and puts the fixes right there: retry, switch to a saved card or add a new one.",
+    "deps": [
+      "badge",
+      "button",
+      "collapsible",
+      "input",
+      "radio-group"
+    ]
+  },
+  {
+    "name": "people-picker",
+    "kind": "component",
+    "path": "src/components/people-picker.tsx",
+    "summary": "Find people and teams in one grouped list, see what you typed highlighted in each match, add as many as you like as springy avatar chips, or create someone new right there.",
+    "deps": [
+      "avatar",
+      "combobox"
+    ]
+  },
+  {
+    "name": "phase-builder",
+    "kind": "component",
+    "path": "src/components/phase-builder.tsx",
+    "summary": "Lay out one stretch of a contract with its products, cadence, discount and minimum, and watch each month's invoice settle into place as you go.",
+    "deps": [
+      "badge",
+      "button",
+      "calendar",
+      "menu",
+      "number-field",
+      "popover",
+      "select",
+      "switch"
+    ]
+  },
+  {
+    "name": "phone-field",
+    "kind": "component",
+    "path": "src/components/phone-field.tsx",
+    "summary": "A phone number field with a searchable country picker: it formats the number the local way as you type, drops the habitual leading zero, and spots the country when you paste a +44.",
+    "deps": []
+  },
+  {
+    "name": "plan-review",
+    "kind": "component",
+    "path": "src/components/plan-review.tsx",
+    "summary": "Look over an agent's plan before it starts, rename, reorder or drop steps, then follow each one on its own timer and pick up again from the step that broke.",
+    "deps": [
+      "button"
+    ]
+  },
+  {
+    "name": "presence-bar",
+    "kind": "component",
+    "path": "src/components/presence-bar.tsx",
+    "summary": "A live facepile for shared docs: status rings, a rolling “viewing” count, faces that spring in and out, and a click to follow someone around the page.",
+    "deps": [
+      "tooltip"
+    ]
+  },
+  {
+    "name": "project-pulse",
+    "kind": "component",
+    "path": "src/components/project-pulse.tsx",
+    "summary": "A project in two lines that opens into its tasks: the ring gives every task its own arc in its owner's colour, tap a face to see just their work, and the status chip opens a picker.",
+    "deps": [
+      "avatar",
+      "menu"
+    ]
+  },
+  {
+    "name": "prompt-bar",
+    "kind": "component",
+    "path": "src/components/prompt-bar.tsx",
+    "summary": "A prompt box that grows as you type, with attachments, a model menu, an approval toggle and a mic that opens into a live level meter, plus a send button that only lights up when there's something to send.",
+    "deps": [
+      "menu"
+    ]
+  },
+  {
+    "name": "quota-ring",
+    "kind": "component",
+    "path": "src/components/quota-ring.tsx",
+    "summary": "A small usage ring that turns amber, then red, as it crosses its thresholds, with a tooltip that breaks the number down and counts down to the reset.",
+    "deps": [
+      "tooltip"
+    ]
+  },
+  {
+    "name": "quote-reply",
+    "kind": "component",
+    "path": "src/components/quote-reply.tsx",
+    "summary": "Highlight any part of a message to get a small Quote action; the snippet rides along in the composer until you send or dismiss it, and tapping it later jumps back to the source.",
+    "deps": []
+  },
+  {
+    "name": "radial-gauge",
+    "kind": "component",
+    "path": "src/components/radial-gauge.tsx",
+    "summary": "A dial with threshold bands and a target notch: the needle springs to each new reading, the fill takes the colour of the band it lands in, and hovering a band names its range.",
+    "deps": []
+  },
+  {
+    "name": "range-calendar",
+    "kind": "component",
+    "path": "src/components/range-calendar.tsx",
+    "summary": "Pick a range from two months side by side or a one-click preset, watch it preview as you hover, and line it up against the period before with a single tap.",
+    "deps": [
+      "button",
+      "calendar",
+      "switch"
+    ]
+  },
+  {
+    "name": "reaction-picker",
+    "kind": "component",
+    "path": "src/components/reaction-picker.tsx",
+    "summary": "Tap or hold the smiley and a tray of emoji pours out of it like liquid; slide to one and let go, and it lands on the message as a counted chip with yours lit up.",
+    "deps": []
+  },
+  {
+    "name": "read-receipts",
+    "kind": "component",
+    "path": "src/components/read-receipts.tsx",
+    "summary": "Tiny faces that glide down a conversation as people catch up, stacking under the last message they saw and folding into +N when it gets crowded.",
+    "deps": [
+      "tooltip"
+    ]
+  },
+  {
+    "name": "recall",
+    "kind": "component",
+    "path": "src/components/recall.tsx",
+    "summary": "Everything the assistant remembers about you, sorted into groups you can filter, with each memory yours to edit, pause or forget, and an undo if you slip.",
+    "deps": [
+      "switch"
+    ]
+  },
+  {
+    "name": "redline",
+    "kind": "component",
+    "path": "src/components/redline.tsx",
+    "summary": "Suggested edits marked up right inside your sentence, so you can keep or drop each one with a click or a key, and undo any call you change your mind on.",
+    "deps": [
+      "button",
+      "kbd"
+    ]
+  },
+  {
+    "name": "reply-toolbar",
+    "kind": "component",
+    "path": "src/components/reply-toolbar.tsx",
+    "summary": "The quiet row under an AI reply where every small action gives something back: copy draws a check, regenerate opens a version switcher, a thumb asks what worked and read aloud turns into an equaliser.",
+    "deps": [
+      "tooltip"
+    ]
+  },
+  {
+    "name": "request-builder",
+    "kind": "component",
+    "path": "src/components/request-builder.tsx",
+    "summary": "A small API playground: pick a method, type a URL whose :path params and query light up and turn into fields, toggle headers, check the JSON body as you type, then send for a status pill, timing, size and a pretty response.",
+    "deps": [
+      "button",
+      "checkbox",
+      "kbd",
+      "select",
+      "tabs"
+    ]
+  },
+  {
+    "name": "review-feed",
+    "kind": "component",
+    "path": "src/components/review-feed.tsx",
+    "summary": "Every comment on a page in one list: filter by open or resolved, tick one off and watch it slide away, or type / to summarise them all or turn them into tasks.",
+    "deps": [
+      "tabs"
+    ]
+  },
+  {
+    "name": "rewind",
+    "kind": "component",
+    "path": "src/components/rewind.tsx",
+    "summary": "Scrub back through everything an agent changed on one timeline: later changes ghost out and show what they'd go back to, the ones that can't be undone pin the playhead with a lock and say why, and Rewind to here comes with an Undo.",
+    "deps": [
+      "button"
+    ]
+  },
+  {
+    "name": "routing-rules",
+    "kind": "component",
+    "path": "src/components/routing-rules.tsx",
+    "summary": "Routing for a booking form: if company size is over 50 and the region is Europe, send it to Sales EU.",
+    "deps": [
+      "button",
+      "input",
+      "menu",
+      "select"
+    ]
+  },
+  {
+    "name": "rule-builder",
+    "kind": "component",
+    "path": "src/components/rule-builder.tsx",
+    "summary": "A nested query builder that reads like a sentence: Where, and, or, groups inside groups, drag or arrow-key rules into place, undo anything, and watch the parameterised SQL, JSON and plain English rewrite themselves as you type.",
+    "deps": [
+      "button",
+      "input",
+      "menu",
+      "select",
+      "tabs",
+      "tooltip"
+    ]
+  },
+  {
+    "name": "run-list",
+    "kind": "component",
+    "path": "src/components/run-list.tsx",
+    "summary": "Keep an eye on every background agent from one calm list, with live clocks, counts by status and a click to see the last few steps or sign off the work.",
+    "deps": [
+      "badge",
+      "button",
+      "tabs"
+    ]
+  },
+  {
+    "name": "saved-views",
+    "kind": "component",
+    "path": "src/components/saved-views.tsx",
+    "summary": "Filters you keep as named views on a crisp tab bar: tweak one and a dot says it's unsaved, then save, discard or fork it.",
+    "deps": [
+      "button",
+      "input",
+      "menu",
+      "popover",
+      "tabs"
+    ]
+  },
+  {
+    "name": "segment-builder",
+    "kind": "component",
+    "path": "src/components/segment-builder.tsx",
+    "summary": "Describe an audience in a few rules and watch it form: the head count rolls, the size bar slides, and real people from your sample glide in and out of the list as each rule tightens or loosens.",
+    "deps": [
+      "button",
+      "input",
+      "select"
+    ]
+  },
+  {
+    "name": "shimmering-text",
+    "kind": "component",
+    "path": "src/components/shimmering-text.tsx",
+    "summary": "Text shimmer sweep: a highlight band painted across the text via background-clip, animating background-position left-to-right; honours useReducedMotion.",
+    "deps": []
+  },
+  {
+    "name": "shortcut-sheet",
+    "kind": "component",
+    "path": "src/components/shortcut-sheet.tsx",
+    "summary": "A keyboard cheat sheet that slides up when you press ?",
+    "deps": [
+      "kbd"
+    ]
+  },
+  {
+    "name": "signature-pad",
+    "kind": "component",
+    "path": "src/components/signature-pad.tsx",
+    "summary": "A place to sign with a finger, mouse or pen: strokes come out smooth and swell with pressure or slow down, with undo, a typed fallback and a stamped, timestamped signed state.",
+    "deps": [
+      "button"
+    ]
+  },
+  {
+    "name": "since-you-left",
+    "kind": "component",
+    "path": "src/components/since-you-left.tsx",
+    "summary": "What moved while you were away, one metric per row: a tiny trend line, the number now, and a change chip that knows when down is the good news.",
+    "deps": [
+      "tabs"
+    ]
+  },
+  {
+    "name": "slash-menu",
+    "kind": "component",
+    "path": "src/components/slash-menu.tsx",
+    "summary": "A writing surface where typing / opens a command menu right at the caret, narrows as you type and drops in a styled block: heading, to-do, callout, code and more.",
+    "deps": []
+  },
+  {
+    "name": "smart-search",
+    "kind": "component",
+    "path": "src/components/smart-search.tsx",
+    "summary": "One search box that speaks filter: type status:open owner:me priority>2 webhook and it becomes chips and a filtered table, with Tab to complete fields and values, minus to negate, ranges like priority:2..3, and typos flagged right on the chip.",
+    "deps": [
+      "kbd"
+    ]
+  },
+  {
+    "name": "social-pill",
+    "kind": "component",
+    "path": "src/components/social-pill.tsx",
+    "summary": "A like, comment, repost and share pill where each icon pops and fills with a tiny burst and every count rolls over digit by digit.",
+    "deps": []
+  },
+  {
+    "name": "sparkline-table",
+    "kind": "component",
+    "path": "src/components/sparkline-table.tsx",
+    "summary": "A dense endpoint table where every row carries its own 24-hour sparkline, a delta that knows lower is better, and a status; sort any column and the rows glide into order.",
+    "deps": []
+  },
+  {
+    "name": "spawn-tree",
+    "kind": "component",
+    "path": "src/components/spawn-tree.tsx",
+    "summary": "See which agent started which, with each one's time and cost ticking on its card and every branch adding up what it spent.",
+    "deps": [
+      "button"
+    ]
+  },
+  {
+    "name": "split-button",
+    "kind": "component",
+    "path": "src/components/split-button.tsx",
+    "summary": "A primary action with a menu of alternatives beside it: pick one and it runs, then takes the primary slot, its label springing to the new width.",
+    "deps": [
+      "button",
+      "menu",
+      "spinner"
+    ]
+  },
+  {
+    "name": "split-card",
+    "kind": "component",
+    "path": "src/components/split-card.tsx",
+    "summary": "A total and what it's made of, in one small card: switch the period and the figures roll, the bar re-proportions and the ranked rows quietly trade places.",
+    "deps": [
+      "tabs"
+    ]
+  },
+  {
+    "name": "stacked-explorer",
+    "kind": "component",
+    "path": "src/components/stacked-explorer.tsx",
+    "summary": "Twelve months of stacked bars you can re-cut by measure and by slice: segments settle at their new heights, hovering a month breaks it down, and the table below lights up the series under your pointer.",
+    "deps": [
+      "select"
+    ]
+  },
+  {
+    "name": "star-and-emoji-rating",
+    "kind": "component",
+    "path": "src/components/star-and-emoji-rating.tsx",
+    "summary": "Two ways to ask how it went: stars with half steps that pop when you pick, and a little face that morphs from grumpy to delighted as you slide across the scale.",
+    "deps": []
+  },
+  {
+    "name": "status-pill",
+    "kind": "component",
+    "path": "src/components/status-pill.tsx",
+    "summary": "A tiny working indicator that rolls through what it's doing, from Reading to Searching to Writing, eases to fit each word and lands on a green check when it's finished.",
+    "deps": []
+  },
+  {
+    "name": "step-flow",
+    "kind": "component",
+    "path": "src/components/step-flow.tsx",
+    "summary": "A three-step sign-up card where the progress bar pours into each step as you reach it, the card grows or shrinks to fit what's next and each field tells you what's missing as you go.",
+    "deps": [
+      "button",
+      "input"
+    ]
+  },
+  {
+    "name": "streak-heatmap",
+    "kind": "component",
+    "path": "src/components/streak-heatmap.tsx",
+    "summary": "A year of daily activity as a calendar heatmap: hover or arrow through any day, see which streak it belongs to, and point at a streak callout to light up its run.",
+    "deps": []
+  },
+  {
+    "name": "streamed-reply",
+    "kind": "component",
+    "path": "src/components/streamed-reply.tsx",
+    "summary": "An answer that reads its sources first, then softly streams in word by word, with little numbered chips you can hover to peek at each source, all in a card that holds its size the whole time.",
+    "deps": [
+      "preview-card"
+    ]
+  },
+  {
+    "name": "swarm",
+    "kind": "component",
+    "path": "src/components/swarm.tsx",
+    "summary": "A big job split across workers as a honeycomb: each cell fills with honey as its tasks finish, retries shimmer, failures crack, and done, failed, cost and time left roll along up top.",
+    "deps": [
+      "badge",
+      "button"
+    ]
+  },
+  {
+    "name": "swatch-card",
+    "kind": "component",
+    "path": "src/components/swatch-card.tsx",
+    "summary": "A product card whose drawn bottle recolours as you hover the swatches and grows with the size you pick, with a price that rolls and an add button that turns into a stepper.",
+    "deps": [
+      "spinner"
+    ]
+  },
+  {
+    "name": "tag-input",
+    "kind": "component",
+    "path": "src/components/tag-input.tsx",
+    "summary": "Type to add tags with grouped suggestions, paste a comma list to add a bunch at once, and backspace to pull the last one back for editing.",
+    "deps": []
+  },
+  {
+    "name": "task-card",
+    "kind": "component",
+    "path": "src/components/task-card.tsx",
+    "summary": "A task card you can read at a glance: checklist progress, who's on it, and a due date that warms from grey to amber to red as it slips.",
+    "deps": [
+      "avatar",
+      "button",
+      "checkbox",
+      "menu",
+      "tooltip"
+    ]
+  },
+  {
+    "name": "terminal",
+    "kind": "component",
+    "path": "src/components/terminal.tsx",
+    "summary": "A terminal that replays a session: commands typed at the prompt, output streamed in real ANSI colour, braille spinners that resolve to a tick, and a status bar that keeps time, with skip and replay.",
+    "deps": [
+      "button"
+    ]
+  },
+  {
+    "name": "theme-studio",
+    "kind": "component",
+    "path": "src/components/theme-studio.tsx",
+    "summary": "A live theme customiser: pick an accent hue, drag the corner radius, set the density, watch a sample card restyle as you go, then copy the CSS variables.",
+    "deps": [
+      "slider"
+    ]
+  },
+  {
+    "name": "thread",
+    "kind": "component",
+    "path": "src/components/thread.tsx",
+    "summary": "A comment and its replies in one tidy card, where @mentions stand out and an assistant's reply opens up to show each step it took.",
+    "deps": []
+  },
+  {
+    "name": "time-wheel",
+    "kind": "component",
+    "path": "src/components/time-wheel.tsx",
+    "summary": "A drum-style time picker: flick the hours and minutes and they spin with momentum, curl away on a 3D wheel and snap onto the row, by touch, trackpad, mouse or keys.",
+    "deps": []
+  },
+  {
+    "name": "toast-deck",
+    "kind": "component",
+    "path": "src/components/toast-deck.tsx",
+    "summary": "Notifications that settle into a tidy deck, fan open when you hover, swipe away to the side and turn from a spinner into a check when the work behind them finishes.",
+    "deps": []
+  },
+  {
+    "name": "token-budget",
+    "kind": "component",
+    "path": "src/components/token-budget.tsx",
+    "summary": "See exactly what's filling your model's context, as a field of cells or a treemap of the same parts; hover anything to light it in both, drop a file you don't need, and Compact folds older turns into a short summary.",
+    "deps": [
+      "button",
+      "segmented-control"
+    ]
+  },
+  {
+    "name": "tool-receipt",
+    "kind": "component",
+    "path": "src/components/tool-receipt.tsx",
+    "summary": "Every tool call your agent makes prints as a little thermal receipt with its time, tokens and cost; tap one to unroll the arguments and result, failed calls get a red VOID stamp and a Retry, and a whole run stacks up on a spike with a running total.",
+    "deps": [
+      "button"
+    ]
+  },
+  {
+    "name": "triage-desk",
+    "kind": "component",
+    "path": "src/components/triage-desk.tsx",
+    "summary": "Work through agent output one card at a time, riskiest first, with the shaky parts marked and explained and a single key to approve, edit, reject or skip.",
+    "deps": [
+      "button",
+      "kbd"
+    ]
+  },
+  {
+    "name": "typing-indicators",
+    "kind": "component",
+    "path": "src/components/typing-indicators.tsx",
+    "summary": "Four quiet ways to say a reply is coming: a dotted bubble, a named line, a stack of faces for busy threads and a soft shimmer for an assistant at work.",
+    "deps": []
+  },
+  {
+    "name": "upload-failed",
+    "kind": "component",
+    "path": "src/components/upload-failed.tsx",
+    "summary": "A batch upload where each failed file says exactly why, too large, wrong type or a dropped connection, next to the fix for it, and a retry picks up where the upload stopped.",
+    "deps": [
+      "button"
+    ]
+  },
+  {
+    "name": "upload-tray",
+    "kind": "component",
+    "path": "src/components/upload-tray.tsx",
+    "summary": "Drop files in and each one fans out into its own card with a coloured type badge, live progress and time left, while a failed upload waits patiently for a retry.",
+    "deps": []
+  },
+  {
+    "name": "uptime-bars",
+    "kind": "component",
+    "path": "src/components/uptime-bars.tsx",
+    "summary": "A status-page block with 90 days of daily bars per service: hover or arrow along a row to read that day's uptime and incidents, with a headline that names whatever is broken right now.",
+    "deps": []
+  },
+  {
+    "name": "voice-note",
+    "kind": "component",
+    "path": "src/components/voice-note.tsx",
+    "summary": "A chat voice message you can scrub like a waveform, with a play button that morphs to pause, a speed chip that rolls, and a transcript that follows along word by word.",
+    "deps": []
+  },
+  {
+    "name": "webhook-inspector",
+    "kind": "component",
+    "path": "src/components/webhook-inspector.tsx",
+    "summary": "Incoming webhook deliveries with status and latency at a glance, a detail pane for payload, headers and your endpoint’s response, and Redeliver that slides a new attempt into the list and lets you watch it land.",
+    "deps": [
+      "button"
+    ]
+  },
+  {
+    "name": "week-agenda",
+    "kind": "component",
+    "path": "src/components/week-agenda.tsx",
+    "summary": "Your week on one strip and your day on a timeline, where you can drag a meeting to a new time and see straight away if it clashes with another.",
+    "deps": [
+      "button"
+    ]
+  },
+  {
+    "name": "working-out-loud",
+    "kind": "component",
+    "path": "src/components/working-out-loud.tsx",
+    "summary": "Lets people watch an agent think: a running clock, steps that tick off along a rail, sources that slide in as they're found, and a tidy one-line summary once it's done.",
+    "deps": []
+  },
+  {
+    "name": "accounts-crm",
+    "kind": "screen",
+    "path": "src/screens/accounts-crm/index.tsx",
+    "summary": "A salesperson's morning view: drag deals between stages (or move them with the keyboard) while each column's weighted value and the forecast roll live, and a Focus rail tells you who to act on and why, with one-click email, call and snooze that update the deal.",
+    "deps": [
+      "avatar",
+      "button",
+      "kbd",
+      "menu",
+      "segmented-control",
+      "tooltip"
+    ]
+  },
+  {
+    "name": "admin-users",
+    "kind": "screen",
+    "path": "src/screens/admin-users/index.tsx",
+    "summary": "A members admin with seat and 2FA stats, role and status filters, a sortable table you can bulk-edit, an invite dialog that checks emails as chips, and a drawer with each person's devices and activity.",
+    "deps": [
+      "avatar",
+      "button",
+      "checkbox",
+      "input-group",
+      "menu",
+      "table"
+    ]
+  },
+  {
+    "name": "appearance-settings",
+    "kind": "screen",
+    "path": "src/screens/appearance-settings/index.tsx",
+    "summary": "Theme cards with miniature previews above a compact live app that re-themes with a circular wipe, eases into your accent colour and glides between densities as you change them.",
+    "deps": [
+      "button",
+      "radio-group",
+      "segmented-control",
+      "slider",
+      "switch"
+    ]
+  },
+  {
+    "name": "assistant-start",
+    "kind": "screen",
+    "path": "src/screens/assistant-start/index.tsx",
+    "summary": "The first screen of an AI assistant, with chats and projects down the side, a gooey orb that says hello and a prompt box that gathers tools and connected apps as context, then glides down into the conversation when you send.",
+    "deps": [
+      "avatar",
+      "badge",
+      "button",
+      "input-group",
+      "kbd",
+      "menu",
+      "select",
+      "tooltip"
+    ]
+  },
+  {
+    "name": "calendar-week",
+    "kind": "screen",
+    "path": "src/screens/calendar-week/index.tsx",
+    "summary": "A week calendar you can push around: drag events to move or stretch them on a 15-minute snap, drag empty time to create one, nudge with the arrow keys, and watch the now line creep down the day.",
+    "deps": [
+      "button",
+      "calendar",
+      "kbd",
+      "popover"
+    ]
+  },
+  {
+    "name": "checkout",
+    "kind": "screen",
+    "path": "src/screens/checkout/index.tsx",
+    "summary": "A one-page checkout that folds each finished step into a one-line summary: inline validation that clears as you type, delivery choices that re-total the order, a card that flips when you reach the CVC, and a calm confirmation.",
+    "deps": [
+      "button",
+      "checkbox",
+      "input",
+      "label",
+      "radio-group",
+      "select"
+    ]
+  },
+  {
+    "name": "co-writing-doc",
+    "kind": "screen",
+    "path": "src/screens/co-writing-doc/index.tsx",
+    "summary": "A document where AI agents write alongside you: coloured cursors with name tags glide between words, an agent types its suggestion letter by letter for you to accept or reject, and comments sit in the margin next to the lines they're about.",
+    "deps": [
+      "avatar",
+      "button",
+      "kbd",
+      "tooltip"
+    ]
+  },
+  {
+    "name": "code-review",
+    "kind": "screen",
+    "path": "src/screens/code-review/index.tsx",
+    "summary": "A pull request review with a file tree, split or unified diffs with word-level highlights, inline threads you can reply to and resolve, Viewed checkboxes that fold files away, and an approve or request-changes panel.",
+    "deps": [
+      "avatar",
+      "badge",
+      "button",
+      "kbd"
+    ]
+  },
+  {
+    "name": "conductor",
+    "kind": "screen",
+    "path": "src/screens/conductor/index.tsx",
+    "summary": "Chat with a lead agent while it works: it streams its replies, hands tasks to helpers whose progress ticks along in a side panel and writes what it learns straight into a launch brief you can edit beside the chat.",
+    "deps": [
+      "button"
+    ]
+  },
+  {
+    "name": "connectors",
+    "kind": "screen",
+    "path": "src/screens/connectors/index.tsx",
+    "summary": "Browse every app your product plugs into, grouped by category in tidy two-up cards, with a sticky search, filters that glide, connect buttons that spin and settle into a quiet connected state, and a slide-over for permissions and settings.",
+    "deps": [
+      "badge",
+      "button",
+      "input",
+      "kbd",
+      "menu",
+      "select",
+      "spinner",
+      "switch"
+    ]
+  },
+  {
+    "name": "delivery-tracker",
+    "kind": "screen",
+    "path": "src/screens/delivery-tracker/index.tsx",
+    "summary": "Live order tracking on a hand-drawn city map: the courier rides the route as the ETA counts down, you can zoom in to follow them, message with quick replies, and rate and tip once it lands.",
+    "deps": [
+      "avatar",
+      "button",
+      "input",
+      "menu",
+      "textarea"
+    ]
+  },
+  {
+    "name": "developer-settings",
+    "kind": "screen",
+    "path": "src/screens/developer-settings/index.tsx",
+    "summary": "Scoped API keys with a show-once secret, roll and revoke, plus webhook endpoints with event picking, a signing secret and a deliveries log where failed sends retry and flip to 200.",
+    "deps": [
+      "alert-dialog",
+      "button",
+      "checkbox",
+      "dialog",
+      "input",
+      "label",
+      "menu",
+      "select",
+      "spinner",
+      "switch"
+    ]
+  },
+  {
+    "name": "docs-site",
+    "kind": "screen",
+    "path": "src/screens/docs-site/index.tsx",
+    "summary": "A documentation site with a top nav, collapsible sidebar, code samples whose language choice follows you across the page, a table of contents that tracks your scroll, ⌘K search over pages and headings, and prev and next cards.",
+    "deps": [
+      "button",
+      "kbd"
+    ]
+  },
+  {
+    "name": "drive",
+    "kind": "screen",
+    "path": "src/screens/drive/index.tsx",
+    "summary": "A cloud drive home with a sidebar of places and quick access, start-from-template cards, and folders that glide between a card grid and a tidy table when you switch views, with search, sort and stars.",
+    "deps": [
+      "avatar",
+      "button",
+      "input-group",
+      "kbd",
+      "menu"
+    ]
+  },
+  {
+    "name": "first-run",
+    "kind": "screen",
+    "path": "src/screens/first-run/index.tsx",
+    "summary": "A four-step setup for a brand-new AI workspace, with a springy stepper, tools that connect right where they sit, invites as chips, a live preview of your first agent and a calm summary you can jump back from.",
+    "deps": [
+      "avatar",
+      "badge",
+      "button",
+      "input",
+      "popover",
+      "select",
+      "spinner",
+      "textarea"
+    ]
+  },
+  {
+    "name": "folder-view",
+    "kind": "screen",
+    "path": "src/screens/folder-view/index.tsx",
+    "summary": "One folder opened inside a drive, with a folder tree in the sidebar, type filters with counts, a grid of file cards with little drawn previews or a dense table, a bulk bar that rises with a rolling count when you pick a few, and ghost files fanning out of an empty sub-folder.",
+    "deps": [
+      "avatar",
+      "button",
+      "checkbox",
+      "tooltip"
+    ]
+  },
+  {
+    "name": "forgot-password",
+    "kind": "screen",
+    "path": "src/screens/forgot-password/index.tsx",
+    "summary": "Ask for a reset link, then a confirmation with the address it went to, a resend countdown and a way back to sign in.",
+    "deps": [
+      "button",
+      "input",
+      "label"
+    ]
+  },
+  {
+    "name": "habits",
+    "kind": "screen",
+    "path": "src/screens/habits/index.tsx",
+    "summary": "A habit tracker that makes ticking things off feel good: checks fill and draw in a beat, counted habits fill like a glass, streaks roll up, and a week grid lets you patch the days you forgot to log.",
+    "deps": [
+      "button",
+      "input"
+    ]
+  },
+  {
+    "name": "hairline-shell",
+    "kind": "screen",
+    "path": "src/screens/hairline-shell/index.tsx",
+    "summary": "An app frame drawn edge to edge on single hairlines, with header and footer rules running straight across, a marker that slides along the edge to the current page and a dense issue list you can walk with J and K.",
+    "deps": [
+      "avatar",
+      "button",
+      "kbd",
+      "menu",
+      "tooltip"
+    ]
+  },
+  {
+    "name": "help-centre",
+    "kind": "screen",
+    "path": "src/screens/help-centre/index.tsx",
+    "summary": "A support site with a search that suggests articles as you type, topic cards, readable articles with a table of contents that follows you, and a feedback form that asks what went wrong.",
+    "deps": [
+      "button",
+      "input",
+      "kbd",
+      "textarea"
+    ]
+  },
+  {
+    "name": "inset-shell",
+    "kind": "screen",
+    "path": "src/screens/inset-shell/index.tsx",
+    "summary": "The frame an app lives in: a sidebar with workspace switcher, nav, colour-dotted projects and an account menu that folds down to an icon rail, beside a rounded inset page with live breadcrumbs and a floating drawer on phones.",
+    "deps": [
+      "avatar",
+      "badge",
+      "breadcrumb",
+      "button",
+      "kbd",
+      "menu",
+      "tooltip"
+    ]
+  },
+  {
+    "name": "issue-tracker",
+    "kind": "screen",
+    "path": "src/screens/issue-tracker/index.tsx",
+    "summary": "An issue list you drive with your hands on the keys: J and K to move, S, P, A and L to change status, priority, assignee and labels, X to multi-select, ⌘K for everything else, and rows glide to their new group when they change.",
+    "deps": [
+      "avatar",
+      "button",
+      "kbd"
+    ]
+  },
+  {
+    "name": "mail",
+    "kind": "screen",
+    "path": "src/screens/mail/index.tsx",
+    "summary": "A three-pane mail client you can run from the keyboard: J and K walk the threads, E archives with an undo, R drops you into a quick reply, and the reading pane slides over the list on phones.",
+    "deps": [
+      "avatar",
+      "button",
+      "kbd",
+      "tooltip"
+    ]
+  },
+  {
+    "name": "money",
+    "kind": "screen",
+    "path": "src/screens/money/index.tsx",
+    "summary": "A personal finance home: the balance rolls digit by digit as you switch accounts or pay a bill, the payment lands in your transactions, spending donut and budgets at once, and each budget shows if you’re spending ahead of pace.",
+    "deps": [
+      "avatar",
+      "badge",
+      "button",
+      "input-group"
+    ]
+  },
+  {
+    "name": "music-player",
+    "kind": "screen",
+    "path": "src/screens/music-player/index.tsx",
+    "summary": "A music app with gradient cover art that glows into the room, a waveform you can scrub, a drag-to-reorder queue and lyrics that follow the song line by line.",
+    "deps": [
+      "button",
+      "slider"
+    ]
+  },
+  {
+    "name": "notes",
+    "kind": "screen",
+    "path": "src/screens/notes/index.tsx",
+    "summary": "A notes app with folders, pinned notes that glide to the top, search that highlights matches as you type, and an editor where typing “[] ”, “- ” or “# ” turns a line into a checklist, bullet or heading.",
+    "deps": [
+      "button",
+      "input-group",
+      "menu"
+    ]
+  },
+  {
+    "name": "notification-settings",
+    "kind": "screen",
+    "path": "src/screens/notification-settings/index.tsx",
+    "summary": "Channels you can open and tune, per-event email, push and chat toggles grouped under section switches, quiet hours on a small 24-hour track, and a digest line whose item count rolls as you change things.",
+    "deps": [
+      "segmented-control",
+      "select",
+      "switch",
+      "toggle-group"
+    ]
+  },
+  {
+    "name": "profile",
+    "kind": "screen",
+    "path": "src/screens/profile/index.tsx",
+    "summary": "A social profile with a painted cover, a Follow button that pinches off a notification bell like a droplet, followers that roll up, and posts, replies and a media grid that opens into a lightbox.",
+    "deps": [
+      "avatar",
+      "button",
+      "menu"
+    ]
+  },
+  {
+    "name": "profile-settings",
+    "kind": "screen",
+    "path": "src/screens/profile-settings/index.tsx",
+    "summary": "Edit your profile: crop a generated photo in a small dialog, claim a username with a live availability check and suggestions, see your local time on a tiny clock, and save from a bar that springs up when something changes.",
+    "deps": [
+      "badge",
+      "button",
+      "dialog",
+      "input",
+      "input-group",
+      "select",
+      "slider",
+      "spinner",
+      "textarea"
+    ]
+  },
+  {
+    "name": "prompt-test-bench",
+    "kind": "screen",
+    "path": "src/screens/prompt-test-bench/index.tsx",
+    "summary": "Check a prompt before it ships, with pass rate by version against the bar it has to clear, a unified or side-by-side diff of what changed, and test cases that re-run live from queued to a rolling score.",
+    "deps": [
+      "avatar",
+      "badge",
+      "button",
+      "select",
+      "spinner",
+      "tabs",
+      "tooltip"
+    ]
+  },
+  {
+    "name": "revenue-overview",
+    "kind": "screen",
+    "path": "src/screens/revenue-overview/index.tsx",
+    "summary": "A store's revenue told as a story: one big annotated line you can scrub day by day against last period, a plain-sentence summary whose numbers roll, a range switch that morphs the line and moves its notes, and a ranked strip of where the money came from.",
+    "deps": [
+      "avatar",
+      "button",
+      "empty",
+      "menu",
+      "segmented-control",
+      "tooltip"
+    ]
+  },
+  {
+    "name": "run-replay",
+    "kind": "screen",
+    "path": "src/screens/run-replay/index.tsx",
+    "summary": "Watch an agent work a task from start to finish: plan steps tick off, tool calls stream into a log, it stops to ask before sending anything, and the draft it's writing fills in beside it.",
+    "deps": [
+      "badge",
+      "button",
+      "checkbox",
+      "menu",
+      "skeleton",
+      "tabs"
+    ]
+  },
+  {
+    "name": "security-settings",
+    "kind": "screen",
+    "path": "src/screens/security-settings/index.tsx",
+    "summary": "Password, two-factor, passkeys and sessions in grouped rows: a tiny ring counts recommended steps, passkeys are added inline while your device confirms, and signed-out sessions slide off the table one after another.",
+    "deps": [
+      "badge",
+      "button",
+      "input",
+      "label",
+      "menu"
+    ]
+  },
+  {
+    "name": "settings-and-plans",
+    "kind": "screen",
+    "path": "src/screens/settings-and-plans/index.tsx",
+    "summary": "Workspace, members, API keys and billing in one calm settings screen: grouped rows, an unsaved-changes bar that springs up, invites and role changes, keys shown once, and usage bars that fill when you open Billing.",
+    "deps": [
+      "alert",
+      "alert-dialog",
+      "avatar",
+      "badge",
+      "button",
+      "input",
+      "input-group",
+      "label",
+      "menu",
+      "select",
+      "switch"
+    ]
+  },
+  {
+    "name": "sign-in",
+    "kind": "screen",
+    "path": "src/screens/sign-in/index.tsx",
+    "summary": "A minimal centred sign-in: passkey and single sign-on side by side, email and password with a show toggle, a gentle shake when the password is wrong and a check when you’re in.",
+    "deps": [
+      "button",
+      "input",
+      "input-group",
+      "label"
+    ]
+  },
+  {
+    "name": "sign-up",
+    "kind": "screen",
+    "path": "src/screens/sign-up/index.tsx",
+    "summary": "A minimal centred sign-up: name, work email and a password whose length hint ticks green as you type, with inline errors and the terms in one quiet line.",
+    "deps": [
+      "button",
+      "input",
+      "input-group",
+      "label"
+    ]
+  },
+  {
+    "name": "split-shell",
+    "kind": "screen",
+    "path": "src/screens/split-shell/index.tsx",
+    "summary": "A frame for working with an agent: tasks on the left, its thread in the middle, and a work panel you can drag or nudge with arrow keys to watch its tool calls tick by, the page it's reading and the sources it will cite.",
+    "deps": [
+      "avatar",
+      "badge",
+      "button",
+      "checkbox",
+      "kbd",
+      "tabs",
+      "tooltip"
+    ]
+  },
+  {
+    "name": "status-console",
+    "kind": "screen",
+    "path": "src/screens/status-console/index.tsx",
+    "summary": "An ops console where an incident plays out live: services with ticking p95 sparklines, a timeline that moves from investigating to resolved, the fix rolling out in recent deploys, and an on-call card you can page from the keyboard.",
+    "deps": [
+      "avatar",
+      "button",
+      "kbd",
+      "tooltip"
+    ]
+  },
+  {
+    "name": "team-chat",
+    "kind": "screen",
+    "path": "src/screens/team-chat/index.tsx",
+    "summary": "Channels and DMs with grouped messages, reactions that roll their counts, and threads that open in a side panel; send something and a teammate starts typing back.",
+    "deps": [
+      "avatar",
+      "button",
+      "kbd",
+      "popover",
+      "tooltip"
+    ]
+  },
+  {
+    "name": "team-roles",
+    "kind": "screen",
+    "path": "src/screens/team-roles/index.tsx",
+    "summary": "Invite people, manage members and pending invites, and tune a role-by-permission matrix with a locked owner column, live head counts and a duplicate-to-customise role.",
+    "deps": [
+      "alert-dialog",
+      "avatar",
+      "button",
+      "input",
+      "menu",
+      "select"
+    ]
+  },
+  {
+    "name": "verify-email",
+    "kind": "screen",
+    "path": "src/screens/verify-email/index.tsx",
+    "summary": "The 6-digit code step: a centred code field split 3 + 3, a shake when the code is wrong, a resend timer that counts down and a mail icon that turns into a check.",
+    "deps": [
+      "button",
+      "otp-field"
+    ]
+  },
+  {
+    "name": "video-call",
+    "kind": "screen",
+    "path": "src/screens/video-call/index.tsx",
+    "summary": "A video call where the grid reflows as people drop in and out, whoever is talking gets a soft ring and a pulse, reactions float up the stage, and chat and people slide in beside it.",
+    "deps": [
+      "avatar",
+      "button",
+      "input-group",
+      "kbd",
+      "menu",
+      "popover",
+      "tooltip"
+    ]
+  }
+]
