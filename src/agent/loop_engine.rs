@@ -66,6 +66,8 @@ pub struct LoopEngine {
     db: Option<sea_orm::DatabaseConnection>,
     /// LLM 解析器（baseline_seal 工具内联审计用；runner 注入，纯内存测试可不注入）
     llm: Option<Arc<crate::agent::provider::LlmResolver>>,
+    /// 构建配置（prototype_build 工具用；runner 组装注入，纯内存测试可不注入）
+    prototype_build: Option<crate::agent::prototype_support::PrototypeBuildCfg>,
     /// 文本增量回调（SSE 节流通知由调用方实现）
     text_sink: Option<TextSink>,
     /// 工具调用即时回调（工具开跑即通知，不等回合落库）
@@ -91,6 +93,7 @@ impl LoopEngine {
             store,
             db: None,
             llm: None,
+            prototype_build: None,
             text_sink: None,
             tool_sink: None,
             pending_decisions: Vec::new(),
@@ -107,6 +110,15 @@ impl LoopEngine {
     /// 注入 LLM 解析器（ToolContext.llm 唯一来源，工具内联审计用）
     pub fn with_llm(mut self, llm: Arc<crate::agent::provider::LlmResolver>) -> Self {
         self.llm = Some(llm);
+        self
+    }
+
+    /// 注入构建配置（ToolContext.prototype_build 唯一来源，prototype_build 工具用）
+    pub fn with_prototype_build(
+        mut self,
+        cfg: crate::agent::prototype_support::PrototypeBuildCfg,
+    ) -> Self {
+        self.prototype_build = Some(cfg);
         self
     }
 
@@ -495,6 +507,7 @@ impl LoopEngine {
             db: self.db.clone(),
             run_id: self.store.as_ref().map(|s| s.run_id()),
             llm: self.llm.clone(),
+            prototype_build: self.prototype_build.clone(),
         };
         let result = tool.call(tc.args.clone(), &ctx).await;
         if result.is_error {

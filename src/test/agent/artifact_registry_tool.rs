@@ -32,6 +32,7 @@ fn ctx(
         db: Some(db),
         run_id: Some(1),
         llm: None,
+        prototype_build: None,
     }
 }
 

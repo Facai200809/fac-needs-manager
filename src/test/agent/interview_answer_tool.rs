@@ -23,6 +23,7 @@ fn ctx(db: &sea_orm::DatabaseConnection, project_id: i64) -> ToolContext {
         db: Some(db.clone()),
         run_id: Some(next_id()),
         llm: None,
+        prototype_build: None,
     }
 }
 
@@ -217,6 +218,7 @@ async fn missing_db_yields_error_result() {
         db: None,
         run_id: None,
         llm: None,
+        prototype_build: None,
     };
     let out = InterviewAnswer
         .call(json!({"answers": [{"cardId": 1, "answer": "答案"}]}), &ctx)

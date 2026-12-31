@@ -1,4 +1,4 @@
-//! 测试公共 fixture：测试库连接 + MockProvider + MockQueue
+//! 测试公共 fixture：测试库连接 + MockProvider + MockQueue + 假 npm 脚本
 
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -370,6 +370,35 @@ pub async fn seed_all_closed_audit(
     .await
     .expect("种全闭合审计")
     .id
+}
+
+/// 写假 npm 脚本并赋可执行权限，返回（脚本路径，脚本所在目录＝可作 cwd）
+/// npm 构建链路测试（prototype_support / prototype_build 工具）通用 fixture
+pub fn make_fake_npm(tag: &str, body: &str) -> (std::path::PathBuf, std::path::PathBuf) {
+    let root = std::env::temp_dir().join(format!("fde-fake-npm-{tag}-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("创建临时目录");
+    let script = root.join("npm");
+    std::fs::write(&script, body).expect("写假 npm 脚本");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755))
+            .expect("赋可执行权限");
+    }
+    (script, root)
+}
+
+/// 测试构建配置（指向假 npm 脚本）
+pub fn npm_cfg(npm_path: &str, timeout_secs: u64) -> crate::agent::prototype_support::PrototypeBuildCfg {
+    crate::agent::prototype_support::PrototypeBuildCfg {
+        npm_path: npm_path.to_string(),
+        build_timeout_secs: timeout_secs,
+    }
+}
+
+/// 递归清理假 npm 临时目录（失败静默，防测试尾部报错干扰结果判定）
+pub fn cleanup_dir(root: &std::path::Path) {
+    std::fs::remove_dir_all(root).ok();
 }
 
 /// 构造测试 AppConfig（不读 env，workspace_root 指向临时目录；LLM 默认 mock/mock）

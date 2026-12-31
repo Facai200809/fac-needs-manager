@@ -31,6 +31,7 @@ fn ctx() -> ToolContext {
         db: None,
         run_id: None,
         llm: None,
+        prototype_build: None,
     }
 }
 
@@ -45,6 +46,7 @@ async fn db_ctx(db: &sea_orm::DatabaseConnection, project_id: i64) -> ToolContex
         db: Some(db.clone()),
         run_id: None,
         llm: None,
+        prototype_build: None,
     }
 }
 
@@ -63,6 +65,7 @@ async fn gate_ctx(
         db: Some(db.clone()),
         run_id: Some(42),
         llm: Some(llm),
+        prototype_build: None,
     }
 }
 

@@ -10,6 +10,7 @@ pub mod llm_resolver;
 pub mod loop_engine_crash;
 pub mod loop_engine_resume;
 pub mod loop_engine_suspend;
+pub mod prototype_build_tool;
 pub mod prototype_support;
 pub mod questionnaire_answer_tool;
 pub mod store_repair;

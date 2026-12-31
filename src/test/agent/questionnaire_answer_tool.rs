@@ -91,6 +91,7 @@ fn ctx(db: &sea_orm::DatabaseConnection, project_id: i64) -> ToolContext {
         db: Some(db.clone()),
         run_id: Some(next_id()),
         llm: None,
+        prototype_build: None,
     }
 }
 

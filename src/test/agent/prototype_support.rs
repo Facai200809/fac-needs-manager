@@ -1,35 +1,16 @@
-//! agent/prototype_support：npm_exec 受控执行体（假 npm 注入，无 node 环境依赖）
+//! agent/prototype_support：npm_exec / run_build 受控执行体（假 npm 注入，无 node 环境依赖）
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use crate::agent::prototype_support::{PrototypeBuildCfg, npm_exec};
-
-fn temp_root(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("fde-npm-exec-test-{tag}-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("创建临时根目录");
-    dir
-}
-
-/// 写假 npm 脚本并赋可执行权限，返回（脚本路径，脚本所在目录）
-fn make_fake_npm(tag: &str, body: &str) -> (PathBuf, PathBuf) {
-    let root = temp_root(tag);
-    let script = root.join("npm");
-    std::fs::write(&script, body).expect("写假 npm 脚本");
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755))
-        .expect("赋可执行权限");
-    (script, root)
-}
+use crate::agent::prototype_support::{PrototypeBuildCfg, npm_exec, run_build};
+use crate::test::common::{cleanup_dir, make_fake_npm, npm_cfg};
 
 fn cfg(npm_path: &str, timeout_secs: u64) -> PrototypeBuildCfg {
-    PrototypeBuildCfg {
-        npm_path: npm_path.to_string(),
-        build_timeout_secs: timeout_secs,
-    }
+    npm_cfg(npm_path, timeout_secs)
 }
 
 fn cleanup(root: &Path) {
-    std::fs::remove_dir_all(root).ok();
+    cleanup_dir(root);
 }
 
 #[tokio::test]
@@ -79,5 +60,26 @@ async fn npm_exec_times_out_and_bails() {
         .expect_err("超时应 Err");
     let err = err.to_string();
     assert!(err.contains("超时（1s）"), "应报超时: {err}");
+    cleanup(&root);
+}
+
+#[tokio::test]
+async fn run_build_succeeds_with_output_tail() {
+    let (script, root) = make_fake_npm("build-ok", "#!/bin/sh\necho vite-built\n");
+    let out = run_build(root.as_path(), &cfg(&script.display().to_string(), 30))
+        .await
+        .expect("构建成功应 Ok");
+    assert!(out.contains("vite-built"), "应含构建输出: {out}");
+    cleanup(&root);
+}
+
+#[tokio::test]
+async fn run_build_fails_with_error_tail_on_compile_error() {
+    let (script, root) = make_fake_npm("build-fail", "#!/bin/sh\necho 'TS2304: x not found' >&2\nexit 2\n");
+    let err = run_build(root.as_path(), &cfg(&script.display().to_string(), 30))
+        .await
+        .expect_err("编译报错应 Err");
+    let err = err.to_string();
+    assert!(err.contains("TS2304"), "应含报错尾部供模型修复: {err}");
     cleanup(&root);
 }

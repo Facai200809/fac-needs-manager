@@ -28,6 +28,7 @@ fn ctx_with_db(project_id: i64, db: &sea_orm::DatabaseConnection) -> ToolContext
         db: Some(db.clone()),
         run_id: Some(1),
         llm: None,
+        prototype_build: None,
     }
 }
 
@@ -387,6 +388,7 @@ async fn ask_user_purpose_propagates_into_suspend_snapshot() {
         db: None,
         run_id: None,
         llm: None,
+        prototype_build: None,
     };
     let res = reg
         .get("ask_user")
@@ -555,6 +557,7 @@ async fn baseline_tools_error_without_db_injection() {
         db: None,
         run_id: None,
         llm: None,
+        prototype_build: None,
     };
     for name in [
         "baseline_create",
@@ -603,6 +606,7 @@ async fn ctx_with_llm(
         db: Some(db.clone()),
         run_id: Some(777),
         llm: Some(llm),
+        prototype_build: None,
     }
 }
 
@@ -685,6 +689,7 @@ pub(crate) async fn register_all_artifacts(
             db: Some(db.clone()),
             run_id: Some(777),
             llm: None,
+            prototype_build: None,
         };
         let res = ToolRegistry::v1()
             .get("artifact_registry")

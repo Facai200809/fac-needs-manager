@@ -75,6 +75,7 @@ async fn interview_mode_seal_full_chain_via_conversation_tools() {
         db: Some(db.clone()),
         run_id: Some(777),
         llm: Some(llm),
+        prototype_build: None,
     };
 
     let reg = ToolRegistry::interview();

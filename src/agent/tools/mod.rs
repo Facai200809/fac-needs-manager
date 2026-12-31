@@ -9,8 +9,9 @@
 //! interview_question / interview_answer / requirement_write / requirement_query /
 //! workspace_files + ask_user / baseline_seal（定稿收口全模式统一，ADR-019）。
 //!
-//! prototype 模式单件（ADR-021）：workspace_files——无 ask_user（无 HITL 一次性
-//! 跑完）、无 db 类工具（输入已装配进提示词，登记由 worker 收口）。
+//! prototype 模式双件（ADR-021 + ADR-024）：workspace_files + prototype_build——
+//! 无 ask_user（无 HITL 一次性跑完）、无 db 类工具（输入已装配进提示词，登记由
+//! worker 收口）；构建报错经 prototype_build error 结果回喂模型形成修复回环。
 //!
 //! 后续加工具只在此注册。
 //!
@@ -23,6 +24,7 @@ pub mod baseline_seal;
 pub mod interview_answer;
 pub mod interview_question;
 pub mod parse_document;
+pub mod prototype_build;
 pub mod questionnaire_answer;
 pub mod requirement_query;
 pub mod requirement_write;
@@ -34,6 +36,8 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use serde_json::Value;
+
+use crate::agent::prototype_support::PrototypeBuildCfg;
 
 /// 工具规格（供 LLM 的 name/description/input_schema）
 #[derive(Clone, Debug)]
@@ -97,6 +101,8 @@ pub struct ToolContext {
     pub run_id: Option<i64>,
     /// LLM 解析器（baseline_seal 工具内联审计用；None = 未注入，审计类工具返回错误结果）
     pub llm: Option<Arc<crate::agent::provider::LlmResolver>>,
+    /// 构建配置（prototype_build 用；None = 未注入，工具返回 error 结果——纯内存单测场景）
+    pub prototype_build: Option<PrototypeBuildCfg>,
 }
 
 impl ToolContext {
@@ -118,6 +124,13 @@ impl ToolContext {
         self.llm
             .as_deref()
             .ok_or_else(|| "LLM 解析器未注入（ToolContext.llm），审计类工具不可用".to_string())
+    }
+
+    /// 取构建配置（prototype_build 工具用；未注入时给出可行动的错误提示）
+    pub fn prototype_build(&self) -> Result<&PrototypeBuildCfg, String> {
+        self.prototype_build.as_ref().ok_or_else(|| {
+            "构建配置未注入（ToolContext.prototype_build），prototype_build 工具不可用".to_string()
+        })
     }
 }
 
@@ -175,10 +188,14 @@ impl ToolRegistry {
         ])
     }
 
-    /// prototype 模式（ADR-021）：workspace_files 单工具；无 ask_user（无 HITL 一次性
-    /// 跑完）、无 db 类工具（输入已装配进提示词，登记由 worker 收口）
+    /// prototype 模式（ADR-021 + ADR-024）：workspace_files + prototype_build 双件；
+    /// 无 ask_user（无 HITL 一次性跑完）、无 db 类工具（输入已装配进提示词，
+    /// 登记由 worker 收口）；构建报错经 error 结果回喂形成修复回环
     pub fn prototype() -> Self {
-        Self::from_list(vec![Arc::new(workspace_files::WorkspaceFiles)])
+        Self::from_list(vec![
+            Arc::new(workspace_files::WorkspaceFiles),
+            Arc::new(prototype_build::PrototypeBuild),
+        ])
     }
 
     /// 由工具列表构建

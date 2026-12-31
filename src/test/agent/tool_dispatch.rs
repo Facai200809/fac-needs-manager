@@ -43,6 +43,7 @@ async fn dispatch_write_read_list_via_workspace_files() {
         db: None,
         run_id: None,
         llm: None,
+        prototype_build: None,
     };
 
     // write
@@ -112,6 +113,7 @@ async fn parse_document_tool_dispatches_parser() {
         db: None,
         run_id: None,
         llm: None,
+        prototype_build: None,
     };
     std::fs::write(root.join("uploads.csv"), "名称,价格\n订单,99\n").expect("写 csv");
 

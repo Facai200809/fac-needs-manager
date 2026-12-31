@@ -3,16 +3,17 @@
 //! 覆盖目标: src::agent::prototype_prompt
 //!
 //! - build_prototype_system_prompt：PRD 全文在场、索引含全部产物与条目、
-//!   三步方法论关键词、种子路径指引、Tabler 资产引用与白名单纪律（纯函数零依赖）
+//!   组装方法论关键词、registry 索引注入与组件源码只读纪律（纯函数零依赖）
 //! - collect_inputs：缺 PRD → Err（sealed 基线五类齐全是 seal 守卫保证的）
-//! - write_assets：Tabler 资产直落 prototype_work/assets/
-//! - write_seeds：六骨架 + blueprint 落盘 _seeds/
+//!
+//! write_assets/write_seeds 已随 ADR-024 种子废除删除，脚手架落位由
+//! worker::scaffold::install_scaffold 承载，其用例见 src/test/worker/scaffold.rs
 
 use sea_orm::{ActiveModelTrait, Set};
 
 use crate::agent::prototype_prompt::{
-    ArtifactIndexEntry, PrototypeInputs, RequirementIndexEntry, SEEDS_DIR,
-    build_prototype_system_prompt, collect_inputs, write_assets, write_seeds,
+    ArtifactIndexEntry, PrototypeInputs, RequirementIndexEntry, build_prototype_system_prompt,
+    collect_inputs,
 };
 use crate::shared::artifact_domain::{self, RegisterInput};
 use crate::shared::baseline_domain;
@@ -20,7 +21,7 @@ use crate::shared::models::artifact::ArtifactType;
 use crate::shared::workspace_fs::WorkspaceFs;
 use crate::test::common::{connect_test_db, seed_all_artifacts};
 
-/// 纯函数：提示词包含 PRD 全文、两段索引、三步方法论关键词与种子路径指引
+/// 纯函数：提示词包含 PRD 全文、两段索引、组装方法论关键词与 registry 索引注入
 #[test]
 fn system_prompt_contains_prd_indexes_and_methodology() {
     let inputs = PrototypeInputs {
@@ -50,7 +51,7 @@ fn system_prompt_contains_prd_indexes_and_methodology() {
             },
         ],
     };
-    let prompt = build_prototype_system_prompt(&inputs, SEEDS_DIR);
+    let prompt = build_prototype_system_prompt(&inputs);
 
     // PRD 全文在场
     assert!(
@@ -65,24 +66,26 @@ fn system_prompt_contains_prd_indexes_and_methodology() {
     assert!(prompt.contains("1001"));
     assert!(prompt.contains("商品管理"));
     assert!(prompt.contains("作为店主，我想要查询订单"));
-    // 三步方法论关键词 + 输出契约 + 种子路径指引
+    // 组装方法论关键词 + 输出契约（MPA 页面目录约定）
+    assert!(prompt.contains("registry-index.json"), "脚手架索引指引");
+    assert!(prompt.contains("src/pages/index/"), "示例页指引");
     assert!(prompt.contains("blueprint"), "先蓝图后页面");
     assert!(prompt.contains("覆盖矩阵"), "全覆盖 + 缺口显式声明");
-    assert!(prompt.contains("index.html"), "入口唯一");
+    assert!(prompt.contains("prototype_build"), "构建回环工具在场");
+    assert!(prompt.contains("src/pages/<page>/"), "页面目录约定");
     assert!(prompt.contains("prototype_work"), "落笔目录");
-    assert!(prompt.contains("_seeds"), "种子路径指引");
-    // Tabler 视觉基座硬约束（ADR-023）
+    // 视觉基座纪律（ADR-024：devl+coss 脚手架组装白名单）
+    assert!(prompt.contains("最相近的 screen/block 派生"), "白名单派生纪律在场");
     assert!(
-        prompt.contains("assets/css/tabler.min.css"),
-        "资产引用约定在场"
+        prompt.contains("禁止凭记忆脑补组件 props"),
+        "组件源码只读纪律在场"
     );
-    assert!(prompt.contains("最相近的骨架派生"), "白名单派生纪律在场");
-    assert!(prompt.contains("禁止自造类名"), "类名白名单硬约束在场");
-    assert!(prompt.contains("布局纪律"), "布局方法论段在场");
-    // 旧种子表述归零（反断言钉死废弃红线：design.css 已物理删除）
-    assert!(!prompt.contains("design.css"), "旧种子表述必须清除");
-    assert!(!prompt.contains("不做视觉高保真"), "自限表述必须清除");
-    assert!(!prompt.contains("中性默认样式"), "自限表述必须清除");
+    assert!(prompt.contains("dashboard 驾驶舱"), "统计页图表化引导在场");
+    assert!(prompt.contains("registry"), "组件索引段注入");
+    // 旧种子表述归零（反断言钉死废弃红线：Tabler 种子已物理删除）
+    assert!(!prompt.contains("tabler"), "Tabler 表述必须清除");
+    assert!(!prompt.contains("_seeds"), "种子目录概念必须清除");
+    assert!(!prompt.contains("纯 HTML"), "旧多文件纯 HTML 契约必须清除");
 }
 
 /// 采集：sealed 基线五产物 + baselined 条目 → PRD 全文 + 四产物索引 + 条目索引
@@ -183,86 +186,4 @@ async fn collect_inputs_fails_without_prd() {
     assert!(err.is_err(), "缺 PRD 必须 fail-fast：{err:?}");
 
     std::fs::remove_dir_all(&ws_root).ok();
-}
-
-/// write_assets：Tabler 四件资产直落 prototype_work/assets/（幂等覆盖）
-#[tokio::test]
-async fn write_assets_materializes_tabler_assets() {
-    let root = std::env::temp_dir().join(format!("fde-proto-assets-{}", std::process::id()));
-    let ws = WorkspaceFs::open(&root, 1);
-
-    write_assets(&ws).await.expect("落盘资产");
-    for path in [
-        "prototype_work/assets/css/tabler.min.css",
-        "prototype_work/assets/css/tabler-themes.min.css",
-        "prototype_work/assets/css/tabler-vendors.min.css",
-        "prototype_work/assets/js/tabler.min.js",
-    ] {
-        assert!(ws.exists(path).await.expect("探测资产"), "缺 {path}");
-        let content = ws.read(path).await.expect("读资产");
-        assert!(!content.is_empty(), "{path} 不应为空");
-    }
-    // 主样式体积量级锚点（官方构建产物 ~780KB，防误放空壳/截断文件）
-    let css = ws
-        .read("prototype_work/assets/css/tabler.min.css")
-        .await
-        .expect("读主样式");
-    assert!(
-        css.len() > 500_000,
-        "主样式应为官方完整构建产物：{}",
-        css.len()
-    );
-
-    std::fs::remove_dir_all(&root).ok();
-}
-
-/// write_seeds：六骨架 + blueprint 落盘 _seeds/（幂等覆盖）
-#[tokio::test]
-async fn write_seeds_materializes_all_seed_files() {
-    let root = std::env::temp_dir().join(format!("fde-proto-seeds-{}", std::process::id()));
-    let ws = WorkspaceFs::open(&root, 1);
-
-    let dir = write_seeds(&ws).await.expect("落盘种子");
-    assert_eq!(dir, SEEDS_DIR);
-
-    for name in [
-        "blueprint-template.md",
-        "home.html",
-        "list.html",
-        "detail.html",
-        "form.html",
-        "sign-in.html",
-        "empty.html",
-    ] {
-        let path = format!("{SEEDS_DIR}/{name}");
-        assert!(ws.exists(&path).await.expect("探测种子"), "缺 {path}");
-        let content = ws.read(&path).await.expect("读种子");
-        assert!(!content.is_empty(), "{path} 不应为空");
-    }
-    // blueprint 模板含覆盖矩阵表头（输出契约锚点）
-    let blueprint = String::from_utf8_lossy(
-        &ws.read(&format!("{SEEDS_DIR}/blueprint-template.md"))
-            .await
-            .expect("读 blueprint"),
-    )
-    .to_string();
-    assert!(blueprint.contains("页面清单 × 需求覆盖矩阵"), "矩阵表头");
-    assert!(blueprint.contains("迭代记录"), "迭代记录段（迭代占位地基）");
-
-    // 骨架页引用 Tabler 资产相对路径且无外链（assets 预置纪律）
-    for name in ["home.html", "list.html"] {
-        let html = String::from_utf8_lossy(
-            &ws.read(&format!("{SEEDS_DIR}/{name}"))
-                .await
-                .expect("读骨架"),
-        )
-        .to_string();
-        assert!(
-            html.contains("href=\"assets/css/tabler.min.css\""),
-            "{name} 必须引用 assets/css/tabler.min.css"
-        );
-        assert!(!html.contains("https://"), "{name} 禁止外链");
-    }
-
-    std::fs::remove_dir_all(&root).ok();
 }

@@ -42,6 +42,12 @@ pub async fn npm_exec(cwd: &Path, args: &[&str], cfg: &PrototypeBuildCfg) -> any
     Ok(tail(&combined))
 }
 
+/// 跑构建：成功返回输出尾部（模型留痕），失败返回 Err（报错尾部 ≤6000 字符防上下文爆炸）。
+/// agent 工具与 runner 收口（步骤 06）共用同一执行体，保证 dist 来源一致
+pub async fn run_build(cwd: &Path, cfg: &PrototypeBuildCfg) -> anyhow::Result<String> {
+    npm_exec(cwd, &["run", "build"], cfg).await
+}
+
 /// 取尾部 ≤6000 字符（按字符边界截断，防 UTF-8 切半）
 fn tail(s: &str) -> String {
     let char_count = s.chars().count();
