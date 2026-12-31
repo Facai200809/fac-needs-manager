@@ -57,7 +57,7 @@ async fn seed_project(db: &sea_orm::DatabaseConnection, project_id: i64) {
 /// 建带 sealed 基线的项目（真实 seal 链路：产物齐 + 审计齐 → seal），返回 (项目, 基线)
 async fn seed_sealed_project(db: &sea_orm::DatabaseConnection, project_id: i64) -> i64 {
     seed_project(db, project_id).await;
-    let b = baseline_domain::ensure_initial_baseline(&*db, project_id)
+    let b = baseline_domain::ensure_initial_baseline(db, project_id)
         .await
         .expect("基线 #1");
     seed_all_artifacts(db, project_id).await;
@@ -143,6 +143,10 @@ async fn generate_defaults_to_latest_sealed_and_enqueues() {
     assert!(
         payload["instruction"].is_null(),
         "instruction 恒 None（迭代占位）"
+    );
+    assert!(
+        payload.get("templateId").is_none(),
+        "模板选择在范围外（ADR-024 范围外清单），payload 不得出现 templateId"
     );
 
     std::fs::remove_dir_all(&ws_root).ok();

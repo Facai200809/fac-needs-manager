@@ -1,17 +1,23 @@
-//! prototype_run：worker prototype job 分支（装配 / 收口登记 / 预算 / 迭代桩 / 消息隔离）
-//! （FDE_TEST_DATABASE_URL 活体库）
+//! prototype_run：worker prototype job 分支（脚手架落位 / 收口构建 / dist 登记 / 预算 /
+//! 迭代桩 / 消息隔离）（FDE_TEST_DATABASE_URL 活体库）
 //!
 //! 覆盖目标: src::worker::runner::run_prototype_job
 //!
-//! - 分支装配：run batch=0、registry 单工具（specs 仅 workspace_files）、系统提示词
-//!   含 PRD 全文与两段索引、种子落盘 _seeds/
-//! - 完成收口登记：模型写 prototype_work/ → run completed + artifacts prototype 行
+//! - 装配 + 落位 + 登记：run batch=0、registry 双件（workspace_files + prototype_build，
+//!   ADR-024）、提示词含 PRD 全文与两段索引 + registry 索引、mini 脚手架落位（排除项不落）、
+//!   收口构建产物 dist 子树登记（源码留 workspace）
+//! - 构建失败收口：假 npm 判构建失败 → run failed + EV_RUN_FAILED + job fail（不登记）
 //! - 预算收口：max-turns 耗尽 → budget_exhausted（不登记）
 //! - 迭代桩：payload.instruction=Some → job failed（占位桩生效）
 //! - 消息隔离：prototype run 消息 batch=0；聊天历史 GET /chat 不含 batch=0 行
+//!
+//! 真实脚手架（300+ 文件）与 node 环境都不进测试：scaffold_root / npm_path 全部注入
+//! fixture（mini 脚手架 + 假 npm 脚本），构建链路无外部依赖也能全量跑。
 
+use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use futures::Stream;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
@@ -20,6 +26,8 @@ use tower::ServiceExt;
 
 use crate::agent::provider::{LlmProvider, StreamEvent};
 use crate::agent::tools::ToolSpec;
+use crate::shared::config::{AppConfig, PrototypeSection};
+use crate::shared::events::EV_RUN_FAILED;
 use crate::shared::models::agent_run::{Column as RunColumn, Entity as RunEntity};
 use crate::shared::models::artifact::{
     ArtifactType, Column as ArtifactColumn, Entity as ArtifactEntity,
@@ -30,7 +38,7 @@ use crate::shared::models::project;
 use crate::shared::queue::JobQueue;
 use crate::shared::schema::chat::ConversationHistory;
 use crate::shared::workspace_fs::WorkspaceFs;
-use crate::test::common::{MockQueue, connect_test_db, step_text};
+use crate::test::common::{MockQueue, cleanup_dir, connect_test_db, make_fake_npm, step_text, test_cfg};
 use crate::worker::runner::{WorkerDeps, run_one};
 
 /// 录制型 Mock provider：记录每次调用的 system 提示词与工具规格清单，
@@ -157,6 +165,77 @@ fn step_tool_loop() -> Vec<StreamEvent> {
     ]
 }
 
+/// 假 npm：ci 建 node_modules；run build 产 dist/index.html（构建链路的假承接者）
+const FAKE_NPM_BUILD_OK: &str =
+    "#!/bin/sh\nif [ \"$1\" = \"ci\" ]; then\n  mkdir -p node_modules\n  exit 0\nfi\n\
+     mkdir -p dist\nprintf '<html>built</html>' > dist/index.html\n";
+
+/// 假 npm：ci 照常，run build 报 TS 编译错并失败（收口构建失败通道）
+const FAKE_NPM_BUILD_FAIL: &str =
+    "#!/bin/sh\nif [ \"$1\" = \"ci\" ]; then\n  mkdir -p node_modules\n  exit 0\nfi\n\
+     echo 'TS2304: Cannot find name Page' >&2\nexit 2\n";
+
+/// mini 脚手架 fixture：真实脚手架 300+ 文件不进测试，只验证「拷贝/排除/构建/登记」四段机制；
+/// node_modules / dist / .git 是排除项，落位后不得出现在 workspace
+fn make_mini_scaffold(root: &Path) {
+    let write = |rel: &str, body: &str| {
+        let p = root.join(rel);
+        std::fs::create_dir_all(p.parent().expect("有父目录")).expect("建 fixture 目录");
+        std::fs::write(&p, body).expect("写 fixture 文件");
+    };
+    write("package.json", r#"{"name":"mini-scaffold"}"#);
+    write("registry-index.json", r#"{"components":[]}"#);
+    write("src/pages/index/index.html", r#"<div id="root"></div>"#);
+    write(
+        "src/pages/index/Page.tsx",
+        "export default function Page() { return null; }",
+    );
+    write("node_modules/stale.js", "should-not-copy");
+    write("dist/old.html", "should-not-copy");
+    write(".git/HEAD", "should-not-copy");
+}
+
+/// 测试配置：workspace 指向种子根，脚手架与 npm 全部注入 fixture（无真实依赖）
+fn proto_cfg(ws_root: PathBuf, scaffold: &Path, npm: &Path) -> Arc<AppConfig> {
+    let mut cfg = (*test_cfg(ws_root)).clone();
+    cfg.prototype = PrototypeSection {
+        scaffold_root: scaffold.display().to_string(),
+        npm_path: npm.display().to_string(),
+        build_timeout_secs: 30,
+    };
+    Arc::new(cfg)
+}
+
+/// LISTEN fde_events：事件只走 PG NOTIFY（无落库真源），失败通道只能靠监听断言
+async fn listen_events(db: &sea_orm::DatabaseConnection) -> sqlx::postgres::PgListener {
+    let pool = db.get_postgres_connection_pool().clone();
+    let mut listener = sqlx::postgres::PgListener::connect_with(&pool)
+        .await
+        .expect("LISTEN 连接");
+    listener.listen("fde_events").await.expect("LISTEN 注册");
+    listener
+}
+
+/// 等到指定项目与类型的事件（其余事件跳过），3s 超时判失败
+async fn wait_event(
+    listener: &mut sqlx::postgres::PgListener,
+    project_id: i64,
+    kind: &str,
+) -> serde_json::Value {
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(3);
+    loop {
+        let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+        let note = tokio::time::timeout(remaining, listener.recv())
+            .await
+            .unwrap_or_else(|_| panic!("等待事件 {kind} 超时"))
+            .expect("读取通知");
+        let ev: serde_json::Value = serde_json::from_str(note.payload()).expect("事件 JSON");
+        if ev["projectId"].as_i64() == Some(project_id) && ev["kind"].as_str() == Some(kind) {
+            return ev;
+        }
+    }
+}
+
 async fn seed_project(db: &sea_orm::DatabaseConnection, project_id: i64) -> i64 {
     let now = now_millis();
     project::ActiveModel {
@@ -172,7 +251,7 @@ async fn seed_project(db: &sea_orm::DatabaseConnection, project_id: i64) -> i64 
     .insert(db)
     .await
     .expect("建项目");
-    let b = crate::shared::baseline_domain::ensure_initial_baseline(&*db, project_id)
+    let b = crate::shared::baseline_domain::ensure_initial_baseline(db, project_id)
         .await
         .expect("基线 #1");
     crate::test::common::seed_all_artifacts(db, project_id).await;
@@ -205,31 +284,40 @@ fn proto_job(
     }
 }
 
-/// 分支装配 + 完成收口登记：batch=0 run、单工具 registry、提示词含 PRD/索引、
-/// 种子落盘、完成后 artifacts 出现 prototype 行、job complete
+/// 分支装配 + 脚手架落位 + 收口构建 + dist 登记：run batch=0、registry 双件、提示词含
+/// PRD/索引、排除项不落 workspace、构建产物只搬 dist 子树、job complete
 #[tokio::test]
-async fn prototype_job_runs_and_registers_artifact() {
+async fn prototype_job_installs_scaffold_builds_dist_and_registers_artifact() {
     let Some(db) = connect_test_db().await else {
         return;
     };
     // workspace 与 seed_all_artifacts fixture 同根（PRD 等产物文件登记自该根目录）
     let project_id = next_id();
-    // workspace 与 seed_all_artifacts fixture 同根（PRD 等产物文件登记自该根目录）
     let ws_root = std::env::temp_dir().join(format!("fde-seed-artifacts-{project_id}"));
     let baseline_id = seed_project(&db, project_id).await;
 
+    let scaffold = std::env::temp_dir().join(format!("fde-mini-scaffold-{project_id}"));
+    make_mini_scaffold(&scaffold);
+    let (npm, npm_root) = make_fake_npm(&format!("proto-run-{project_id}"), FAKE_NPM_BUILD_OK);
+
     let provider = Arc::new(RecordingProvider::new(vec![
-        step_write("prototype_work/index.html", "<html>入口</html>"),
-        step_write("prototype_work/assets/app.css", "body{}"),
-        step_text("已生成 1 页原型，覆盖全部条目"),
+        step_write(
+            "prototype_work/src/pages/list/index.html",
+            r#"<div id="root"></div>"#,
+        ),
+        step_write(
+            "prototype_work/src/pages/list/Page.tsx",
+            "export default function Page() { return null; }",
+        ),
+        step_text("已生成列表页原型，覆盖全部条目"),
     ]));
     let llm = crate::test::common::test_resolver(&db, provider.clone()).await;
-    let cfg = crate::test::common::test_cfg(ws_root.clone());
+    let cfg = proto_cfg(ws_root.clone(), &scaffold, &npm);
     let queue = Arc::new(MockQueue::new());
     let deps = WorkerDeps {
         db: db.clone(),
         queue: queue.clone(),
-        cfg: cfg.clone(),
+        cfg,
         llm,
     };
     let job = proto_job(project_id, baseline_id, None);
@@ -250,55 +338,85 @@ async fn prototype_job_runs_and_registers_artifact() {
         .expect("run 行存在");
     assert_eq!(run.status, "completed");
 
-    // registry 单工具：specs 仅 workspace_files
-    let tools = provider.first_tools();
+    // registry 双件：workspace_files + prototype_build（HashMap 无序，按集合比对）
+    let mut tools = provider.first_tools();
+    tools.sort();
     assert_eq!(
         tools,
-        vec!["workspace_files".to_string()],
-        "prototype 单工具"
+        vec!["prototype_build".to_string(), "workspace_files".to_string()],
+        "prototype 双件 registry"
     );
 
-    // 系统提示词：PRD 全文（seed_all_artifacts 种子内容"种子内容"）+ 两段索引 + 种子路径
+    // 系统提示词：PRD 全文（seed_all_artifacts 种子内容"种子内容"）+ 两段索引 + registry 索引
     let prompt = provider.first_system();
     assert!(prompt.contains("种子内容"), "PRD 全文必须拼入系统提示词");
     assert!(prompt.contains("【需求条目索引"), "条目索引段在场");
     assert!(prompt.contains("【其余产物索引"), "产物索引段在场");
     assert!(prompt.contains("prototype_work"), "落笔目录");
-    assert!(prompt.contains("_seeds"), "种子路径指引");
-    // Tabler 视觉基座纪律（ADR-023）
-    assert!(
-        prompt.contains("assets/css/tabler.min.css"),
-        "资产引用约定在场"
-    );
-    assert!(prompt.contains("禁止自造类名"), "类名白名单硬约束在场");
+    assert!(prompt.contains("registry-index.json"), "脚手架索引注入");
+    assert!(prompt.contains("src/pages/<page>/"), "MPA 页面目录约定");
+    // 视觉基座纪律（ADR-024：devl+coss 脚手架组装白名单）
+    assert!(prompt.contains("最相近的 screen/block 派生"), "白名单派生纪律在场");
+    assert!(!prompt.contains("tabler"), "Tabler 表述必须清除");
 
-    // 登记收口：assets 随 prototype_work/ 整体搬运进产物目录（产物自包含），
-    // _seeds 是开工脚手架，搬运登记后不进原型产物目录；
-    // "资产由系统直落"由 write_assets 单测覆盖（成功路径下源目录已整体搬运）
     let ws = WorkspaceFs::open(&ws_root, project_id);
+    // 脚手架落位：内容与 fixture 一致
+    assert!(
+        ws.exists("prototype_work/package.json").await.expect("探测脚手架"),
+        "脚手架 package.json 应落位"
+    );
+    assert!(
+        ws.exists("prototype_work/registry-index.json")
+            .await
+            .expect("探测索引"),
+        "组件索引应随脚手架落位"
+    );
+    assert!(
+        ws.exists("prototype_work/src/pages/index/index.html")
+            .await
+            .expect("探测示例页"),
+        "预置示例页应落位"
+    );
+    // 排除项（node_modules 里 fake npm ci 新建的目录内容不在拷贝清单内）
+    for excluded in ["node_modules/stale.js", "dist/old.html", ".git/HEAD"] {
+        assert!(
+            !ws.exists(&format!("prototype_work/{excluded}"))
+                .await
+                .expect("探测排除项"),
+            "排除项不应落位: {excluded}"
+        );
+    }
+
+    // 收口构建：dist 产物搬运登记（入口 index.html 可预览）
     assert!(
         ws.exists("artifacts/prototype/baseline1/index.html")
             .await
             .expect("探测搬运目标"),
-        "prototype_work/ 已搬运到 artifacts/prototype/baseline1/"
+        "dist/index.html 已搬运到 artifacts/prototype/baseline1/"
     );
+    let entry = ws
+        .read("artifacts/prototype/baseline1/index.html")
+        .await
+        .expect("读产物入口");
+    assert_eq!(entry, b"<html>built</html>".to_vec(), "搬运的是构建产物");
     assert!(
-        !ws.exists("artifacts/prototype/baseline1/_seeds")
-            .await
-            .expect("探测种子残留"),
-        "种子目录不进原型产物目录"
-    );
-    assert!(
-        ws.exists("artifacts/prototype/baseline1/assets/css/tabler.min.css")
-            .await
-            .expect("探测产物资产"),
-        "assets 随搬运进产物目录（产物自包含）"
-    );
-    assert!(
-        !ws.exists("prototype_work/index.html")
+        !ws.exists("prototype_work/dist/index.html")
             .await
             .expect("探测源残留"),
-        "源目录文件已整体搬运（空目录残留无害）"
+        "dist 产物已整体搬运（空目录残留无害）"
+    );
+    // 登记口径收窄到 dist：TSX 源码留 workspace，不进产物目录
+    assert!(
+        ws.exists("prototype_work/src/pages/list/Page.tsx")
+            .await
+            .expect("探测源码"),
+        "模型落笔的源码留 workspace 供对话迭代"
+    );
+    assert!(
+        !ws.exists("artifacts/prototype/baseline1/src/pages/list/Page.tsx")
+            .await
+            .expect("探测源码越界"),
+        "dist 之外的源码不得进产物目录"
     );
 
     // 完成收口登记：artifacts 出现 prototype 行
@@ -312,13 +430,103 @@ async fn prototype_job_runs_and_registers_artifact() {
     assert_eq!(artifact.baseline_id, baseline_id);
     assert!(
         artifact.relative_path.ends_with("baseline1/index.html"),
-        "relative_path 指向入口：{}",
+        "relative_path 指向 dist 产物入口：{}",
         artifact.relative_path
     );
 
-    std::fs::remove_dir_all(&ws_root).ok();
-    std::fs::remove_dir_all(std::env::temp_dir().join(format!("fde-seed-artifacts-{project_id}")))
-        .ok();
+    cleanup_dir(&ws_root);
+    cleanup_dir(&scaffold);
+    cleanup_dir(&npm_root);
+}
+
+/// 收口构建失败：构建不通过绝不登记 → run failed + EV_RUN_FAILED + job fail
+#[tokio::test]
+async fn prototype_job_build_failure_fails_run_and_emits_event() {
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
+    let project_id = next_id();
+    let ws_root = std::env::temp_dir().join(format!("fde-seed-artifacts-{project_id}"));
+    let baseline_id = seed_project(&db, project_id).await;
+
+    let scaffold = std::env::temp_dir().join(format!("fde-mini-scaffold-fail-{project_id}"));
+    make_mini_scaffold(&scaffold);
+    let (npm, npm_root) = make_fake_npm(&format!("proto-fail-{project_id}"), FAKE_NPM_BUILD_FAIL);
+
+    // 监听须在 run 之前建立：NOTIFY 不重放
+    let mut listener = listen_events(&db).await;
+
+    // 模型自称已完成（构建是否通过由 worker 兜底判定，不信模型自述）
+    let provider = Arc::new(RecordingProvider::new(vec![step_text("已生成全部页面")]));
+    let llm = crate::test::common::test_resolver(&db, provider.clone()).await;
+    let cfg = proto_cfg(ws_root.clone(), &scaffold, &npm);
+    let queue = Arc::new(MockQueue::new());
+    let deps = WorkerDeps {
+        db: db.clone(),
+        queue: queue.clone(),
+        cfg,
+        llm,
+    };
+    let job = proto_job(project_id, baseline_id, None);
+
+    run_one(&deps, job.clone()).await.expect("run_one 应成功");
+
+    // run 收口为 failed，摘要带构建报错尾部（模型/用户可诊断）
+    let run = RunEntity::find()
+        .filter(RunColumn::ProjectId.eq(project_id))
+        .filter(RunColumn::Batch.eq(0i32))
+        .one(&*db)
+        .await
+        .expect("查 run")
+        .expect("run 行存在");
+    assert_eq!(run.status, "failed", "构建不过 = run failed");
+    let summary = run.summary.unwrap_or_default();
+    assert!(
+        summary.contains("收口构建失败"),
+        "摘要应说明收口构建失败: {summary}"
+    );
+    assert!(summary.contains("TS2304"), "摘要应带报错尾部: {summary}");
+
+    // job fail（不可恢复态）
+    assert!(queue.completed().is_empty(), "构建失败不得 complete job");
+    assert!(
+        queue
+            .failed()
+            .iter()
+            .any(|(id, r)| *id == job.id && r.contains("收口构建失败")),
+        "job 应 fail 并带失败原因"
+    );
+
+    // 失败事件送达（前端既有失败提示链路复用）
+    let ev = wait_event(&mut listener, project_id, EV_RUN_FAILED).await;
+    assert_eq!(ev["payload"]["batch"], 0, "原型事件固定 batch=0");
+    assert!(
+        ev["payload"]["error"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("收口构建失败"),
+        "事件 error 应说明构建失败: {ev}"
+    );
+
+    // 未登记（dist 未产出）
+    let rows = ArtifactEntity::find()
+        .filter(ArtifactColumn::ProjectId.eq(project_id))
+        .filter(ArtifactColumn::ArtifactType.eq(ArtifactType::Prototype))
+        .all(&*db)
+        .await
+        .expect("查登记行");
+    assert!(rows.is_empty(), "构建失败不得登记原型");
+    let ws = WorkspaceFs::open(&ws_root, project_id);
+    assert!(
+        !ws.exists("artifacts/prototype/baseline1/index.html")
+            .await
+            .expect("探测产物目录"),
+        "构建失败不得搬运产物目录"
+    );
+
+    cleanup_dir(&ws_root);
+    cleanup_dir(&scaffold);
+    cleanup_dir(&npm_root);
 }
 
 /// 预算收口：max-turns 耗尽 → budget_exhausted（不登记原型）
@@ -332,12 +540,16 @@ async fn prototype_job_budget_exhausted_does_not_register() {
     let ws_root = std::env::temp_dir().join(format!("fde-seed-artifacts-{project_id}"));
     let baseline_id = seed_project(&db, project_id).await;
 
+    let scaffold = std::env::temp_dir().join(format!("fde-mini-scaffold-budget-{project_id}"));
+    make_mini_scaffold(&scaffold);
+    let (npm, npm_root) = make_fake_npm(&format!("proto-budget-{project_id}"), FAKE_NPM_BUILD_OK);
+
     // 每轮都调工具（预算打满）
     let provider = Arc::new(RecordingProvider::new(
         (0..5).map(|_| step_tool_loop()).collect(),
     ));
     let llm = crate::test::common::test_resolver(&db, provider.clone()).await;
-    let mut cfg = (*crate::test::common::test_cfg(ws_root.clone())).clone();
+    let mut cfg = (*proto_cfg(ws_root.clone(), &scaffold, &npm)).clone();
     cfg.agent_max_turns = 1;
     let queue = Arc::new(MockQueue::new());
     let deps = WorkerDeps {
@@ -375,9 +587,9 @@ async fn prototype_job_budget_exhausted_does_not_register() {
         .expect("查登记行");
     assert!(rows.is_empty(), "预算耗尽不得登记原型");
 
-    std::fs::remove_dir_all(&ws_root).ok();
-    std::fs::remove_dir_all(std::env::temp_dir().join(format!("fde-seed-artifacts-{project_id}")))
-        .ok();
+    cleanup_dir(&ws_root);
+    cleanup_dir(&scaffold);
+    cleanup_dir(&npm_root);
 }
 
 /// 迭代桩：payload.instruction=Some → job failed（占位桩生效，不建 run）
@@ -422,9 +634,7 @@ async fn prototype_job_instruction_stub_fails() {
         .expect("查 run");
     assert!(runs.is_empty(), "迭代桩路径不建 run");
 
-    std::fs::remove_dir_all(&ws_root).ok();
-    std::fs::remove_dir_all(std::env::temp_dir().join(format!("fde-seed-artifacts-{project_id}")))
-        .ok();
+    cleanup_dir(&ws_root);
 }
 
 /// 消息隔离：prototype run 消息 batch=0；聊天历史 GET /chat 不含 batch=0 行
@@ -438,12 +648,16 @@ async fn prototype_messages_isolated_from_chat() {
     let ws_root = std::env::temp_dir().join(format!("fde-seed-artifacts-{project_id}"));
     let baseline_id = seed_project(&db, project_id).await;
 
+    let scaffold = std::env::temp_dir().join(format!("fde-mini-scaffold-msg-{project_id}"));
+    make_mini_scaffold(&scaffold);
+    let (npm, npm_root) = make_fake_npm(&format!("proto-msg-{project_id}"), FAKE_NPM_BUILD_OK);
+
     let provider = Arc::new(RecordingProvider::new(vec![
-        step_write("prototype_work/index.html", "<html>x</html>"),
+        step_write("prototype_work/src/pages/index/Page.tsx", "export default () => null;"),
         step_text("完成"),
     ]));
     let llm = crate::test::common::test_resolver(&db, provider.clone()).await;
-    let cfg = crate::test::common::test_cfg(ws_root.clone());
+    let cfg = proto_cfg(ws_root.clone(), &scaffold, &npm);
     let queue = Arc::new(MockQueue::new());
     let deps = WorkerDeps {
         db: db.clone(),
@@ -493,7 +707,7 @@ async fn prototype_messages_isolated_from_chat() {
         assert_ne!(batch, Some(0), "聊天历史不得出现 batch=0 行");
     }
 
-    std::fs::remove_dir_all(&ws_root).ok();
-    std::fs::remove_dir_all(std::env::temp_dir().join(format!("fde-seed-artifacts-{project_id}")))
-        .ok();
+    cleanup_dir(&ws_root);
+    cleanup_dir(&scaffold);
+    cleanup_dir(&npm_root);
 }

@@ -1,10 +1,11 @@
-//! artifact_prototype：Prototype 枚举 + register_prototype 目录搬运登记（ADR-021）
+//! artifact_prototype：Prototype 枚举 + register_prototype 目录搬运登记（ADR-021/024）
 //! （FDE_TEST_DATABASE_URL 活体库）
 //!
 //! 覆盖目标: src::shared::artifact_domain::register_prototype / find_prototype
 //!
-//! 测试清单 = 计划 08 语义清单：枚举序列化双向 + as_dir_name；首次登记搬运；
-//! 覆盖清目录；sealed 例外只放行 prototype（五类仍拒）；非 sealed 拒绝；
+//! 测试清单 = 计划 08 语义清单 + ADR-024 登记口径（源 = prototype_work/dist 构建产物）：
+//! 枚举序列化双向 + as_dir_name；首次登记搬运（只含 dist 子树、入口 index.html 可预览）；
+//! 覆盖清目录；入口缺失拒绝；sealed 例外只放行 prototype（五类仍拒）；非 sealed 拒绝；
 //! 源目录缺失；路径越界；find_prototype 精确命中/跨项目隔离。
 
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
@@ -106,8 +107,8 @@ fn prototype_enum_roundtrip() {
     assert_eq!(ArtifactType::Prototype.as_label(), "产品原型");
 }
 
-/// 首次登记：sealed 基线 + prototype_work/ 目录 → 搬运到
-/// artifacts/prototype/baseline{n}/、relative_path 指向 index.html、INSERT
+/// 首次登记：sealed 基线 + prototype_work/dist 构建产物 → 只搬 dist 子树到
+/// artifacts/prototype/baseline{n}/、relative_path 指向入口 index.html、INSERT
 #[tokio::test]
 async fn register_prototype_moves_dir_and_inserts_row() {
     let Some(db) = connect_test_db().await else {
@@ -118,18 +119,22 @@ async fn register_prototype_moves_dir_and_inserts_row() {
     let baseline_id = seed_sealed_baseline(&db, project_id, 2).await;
     let ws = test_ws(project_id);
 
-    ws.write("prototype_work/index.html", "<html>入口</html>".as_bytes())
+    ws.write("prototype_work/dist/index.html", "<html>入口</html>".as_bytes())
         .await
         .expect("写入口");
-    ws.write("prototype_work/assets/app.css", b"body{}")
+    ws.write("prototype_work/dist/assets/app.css", b"body{}")
         .await
         .expect("写资源");
+    // 源码目录同在 prototype_work 下：TSX 源码留 workspace 供迭代，不进产物
+    ws.write("prototype_work/src/pages/list/index.html", b"<html>src</html>")
+        .await
+        .expect("写源码页");
 
     let model = artifact_domain::register_prototype(
         &db,
         &ws,
         PrototypeRegisterInput {
-            source_dir_rel_path: "prototype_work".to_string(),
+            source_dir_rel_path: "prototype_work/dist".to_string(),
             baseline_id,
         },
     )
@@ -143,9 +148,9 @@ async fn register_prototype_moves_dir_and_inserts_row() {
         model.relative_path, "artifacts/prototype/baseline2/index.html",
         "入口 index.html 完整相对路径"
     );
-    // 目录已搬运（源删、目标在）
+    // dist 子树已搬运（源删、目标在）
     assert!(
-        !ws.exists("prototype_work/index.html")
+        !ws.exists("prototype_work/dist/index.html")
             .await
             .expect("探测源")
     );
@@ -158,6 +163,18 @@ async fn register_prototype_moves_dir_and_inserts_row() {
         ws.exists("artifacts/prototype/baseline2/assets/app.css")
             .await
             .expect("探测目标资源")
+    );
+    // 只搬 dist 子树：dist 外的源码既不搬也不删
+    assert!(
+        !ws.exists("artifacts/prototype/baseline2/src/pages/list/index.html")
+            .await
+            .expect("探测源码越界")
+    );
+    assert!(
+        ws.exists("prototype_work/src/pages/list/index.html")
+            .await
+            .expect("探测源码残留"),
+        "源码留 workspace 供对话迭代复用"
     );
     // 登记行恰好一条
     let rows = ArtifactEntity::find()
@@ -179,14 +196,14 @@ async fn register_prototype_overwrite_clears_stale_files() {
     let baseline_id = seed_sealed_baseline(&db, project_id, 1).await;
     let ws = test_ws(project_id);
 
-    ws.write("prototype_work/index.html", b"<html>v1</html>")
+    ws.write("prototype_work/dist/index.html", b"<html>v1</html>")
         .await
         .expect("写 v1");
     let first = artifact_domain::register_prototype(
         &db,
         &ws,
         PrototypeRegisterInput {
-            source_dir_rel_path: "prototype_work".to_string(),
+            source_dir_rel_path: "prototype_work/dist".to_string(),
             baseline_id,
         },
     )
@@ -197,7 +214,7 @@ async fn register_prototype_overwrite_clears_stale_files() {
     ws.write("artifacts/prototype/baseline1/stale.css", b"old")
         .await
         .expect("写残留");
-    ws.write("prototype_work/index.html", b"<html>v2</html>")
+    ws.write("prototype_work/dist/index.html", b"<html>v2</html>")
         .await
         .expect("写 v2");
 
@@ -205,7 +222,7 @@ async fn register_prototype_overwrite_clears_stale_files() {
         &db,
         &ws,
         PrototypeRegisterInput {
-            source_dir_rel_path: "prototype_work".to_string(),
+            source_dir_rel_path: "prototype_work/dist".to_string(),
             baseline_id,
         },
     )
@@ -227,6 +244,53 @@ async fn register_prototype_overwrite_clears_stale_files() {
         .await
         .expect("读覆盖后入口");
     assert_eq!(content, b"<html>v2</html>".to_vec(), "新内容替换旧内容");
+}
+
+/// 入口缺失：dist 有文件但没有 index.html → SourceMissing（登记出死链必须 fail-fast）
+#[tokio::test]
+async fn register_prototype_rejects_missing_entry() {
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
+    let project_id = pid();
+    seed_project(&db, project_id).await;
+    let baseline_id = seed_sealed_baseline(&db, project_id, 1).await;
+    let ws = test_ws(project_id);
+    // 构建产物存在但入口被改名/漏出：源目录非空，仅入口缺失
+    ws.write("prototype_work/dist/assets/app.js", b"console.log('x')")
+        .await
+        .expect("写资源");
+
+    let err = artifact_domain::register_prototype(
+        &db,
+        &ws,
+        PrototypeRegisterInput {
+            source_dir_rel_path: "prototype_work/dist".to_string(),
+            baseline_id,
+        },
+    )
+    .await
+    .expect_err("缺入口应拒绝");
+    match &err {
+        ArtifactError::SourceMissing(p) => assert_eq!(
+            p, "prototype_work/dist/index.html",
+            "报错应指向缺失的入口文件"
+        ),
+        other => panic!("应为 SourceMissing，实际 {other:?}"),
+    }
+    // 拒绝时不产生登记行、也不动源目录
+    assert!(
+        ws.exists("prototype_work/dist/assets/app.js")
+            .await
+            .expect("探测源"),
+        "拒绝路径不得搬运/删除源文件"
+    );
+    let rows = ArtifactEntity::find()
+        .filter(crate::shared::models::artifact::Column::ProjectId.eq(project_id))
+        .all(&*db)
+        .await
+        .expect("查登记行");
+    assert!(rows.is_empty(), "拒绝路径不得落登记行");
 }
 
 /// sealed 例外只放行 prototype：register_artifact(acceptance) 对 sealed 基线仍拒绝
@@ -265,14 +329,14 @@ async fn sealed_exception_only_for_prototype() {
     assert!(matches!(err, ArtifactError::BaselineSealed), "实际 {err:?}");
 
     // prototype 对同一 sealed 基线放行
-    ws.write("prototype_work/index.html", b"<html>ok</html>")
+    ws.write("prototype_work/dist/index.html", b"<html>ok</html>")
         .await
         .expect("写入口");
     artifact_domain::register_prototype(
         &db,
         &ws,
         PrototypeRegisterInput {
-            source_dir_rel_path: "prototype_work".to_string(),
+            source_dir_rel_path: "prototype_work/dist".to_string(),
             baseline_id: b.id,
         },
     )
@@ -290,7 +354,7 @@ async fn register_prototype_rejects_open_baseline() {
     seed_project(&db, project_id).await;
     let baseline_id = seed_open_baseline(&db, project_id).await;
     let ws = test_ws(project_id);
-    ws.write("prototype_work/index.html", b"<html>x</html>")
+    ws.write("prototype_work/dist/index.html", b"<html>x</html>")
         .await
         .expect("写入口");
 
@@ -298,7 +362,7 @@ async fn register_prototype_rejects_open_baseline() {
         &db,
         &ws,
         PrototypeRegisterInput {
-            source_dir_rel_path: "prototype_work".to_string(),
+            source_dir_rel_path: "prototype_work/dist".to_string(),
             baseline_id,
         },
     )
@@ -325,7 +389,7 @@ async fn register_prototype_rejects_missing_source_dir() {
         &db,
         &ws,
         PrototypeRegisterInput {
-            source_dir_rel_path: "prototype_work".to_string(),
+            source_dir_rel_path: "prototype_work/dist".to_string(),
             baseline_id,
         },
     )
@@ -372,7 +436,7 @@ async fn find_prototype_scopes() {
     let baseline_id = seed_sealed_baseline(&db, project_id, 1).await;
     let other_baseline = seed_sealed_baseline(&db, project_id, 2).await;
     let ws = test_ws(project_id);
-    ws.write("prototype_work/index.html", b"<html>x</html>")
+    ws.write("prototype_work/dist/index.html", b"<html>x</html>")
         .await
         .expect("写入口");
 
@@ -386,7 +450,7 @@ async fn find_prototype_scopes() {
         &db,
         &ws,
         PrototypeRegisterInput {
-            source_dir_rel_path: "prototype_work".to_string(),
+            source_dir_rel_path: "prototype_work/dist".to_string(),
             baseline_id,
         },
     )

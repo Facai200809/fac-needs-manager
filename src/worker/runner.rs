@@ -11,6 +11,7 @@ use serde_json::json;
 use crate::agent::auditor::{self, AuditOutcome};
 use crate::agent::loop_engine::{Decision, LoopEngine, LoopOutcome};
 use crate::agent::prototype_prompt::{self, PROTOTYPE_WORK_DIR};
+use crate::agent::prototype_support::{self, PrototypeBuildCfg};
 use crate::agent::session::{Session, SessionConfig};
 use crate::agent::store::{CheckpointRestore, RunStore};
 use crate::agent::summarizer::{self, SummarizeInput};
@@ -43,6 +44,7 @@ use crate::shared::models::meeting_fragment::{
 use crate::shared::models::project;
 use crate::shared::models::questionnaire_round::RoundPurpose;
 use crate::shared::workspace_fs::WorkspaceFs;
+use crate::worker::scaffold;
 
 /// 系统提示词（需求收集工作流）
 /// 第 5/6 条为完整性审计过程引导（ADR-015 决策 7）：七维名称与
@@ -984,12 +986,14 @@ async fn run_summarize_job(deps: &WorkerDeps, job: &JobModel) -> anyhow::Result<
     Ok(())
 }
 
-/// 原型生成 job（ADR-021）：独立 run 语义（batch=0，聊天流不呈现其消息与卡片）。
+/// 原型生成 job（ADR-021/024）：独立 run 语义（batch=0，聊天流不呈现其消息与卡片）。
 /// 流程：payload 解析（迭代桩）→ fail-fast 输入装配（建 run 前，数据异常不产生
-/// run 记录）→ 建 run batch=0 + 种子落盘 → LoopEngine 一次性跑完（不挂 sink =
-/// 抑制 agent_delta NOTIFY，原型输出静默运行）→ Completed 收口搬运登记原型
-/// （登记由 worker 收口而非模型权）；登记失败 → run failed + fail job（搬运
-/// 失败不是可恢复态）。LLM 用系统默认配置（provider 由 run_one 已解析）。
+/// run 记录）→ 建 run batch=0 → 脚手架落位 + node_modules 预飞 → LoopEngine
+/// 一次性跑完（batch=0 节流 sink 以 agent_delta 送达前端原型抽屉）→ Completed
+/// 收口 worker 侧兜底构建（构建不过绝不登记，ADR-024 决策 4）→ dist 子目录搬运
+/// 登记（登记由 worker 收口而非模型权）；落位/构建/登记失败 → run failed +
+/// fail job（不可恢复态，同收口通道）。LLM 用系统默认配置（provider 由 run_one
+/// 已解析）。
 async fn run_prototype_job(
     deps: &WorkerDeps,
     job: &JobModel,
@@ -1065,16 +1069,51 @@ async fn run_prototype_job(
     )
     .await?;
 
-    // 4. 资产直落 + 种子落盘（assets 系统直落模型零拷贝，ADR-023；种子确定性内容不花 LLM 轮次）
-    prototype_prompt::write_assets(&ws).await?;
-    let seeds_dir = prototype_prompt::write_seeds(&ws).await?;
+    // 4. 脚手架落位 + node_modules 预飞（ADR-024，替代旧 write_assets/write_seeds 种子落位）：
+    //    先落脚手架再预装依赖；失败 = run failed（与 LLM 失败同收口通道，防 run 悬挂
+    //    running、job 悬挂 claimed）。abs_work_dir 经 ws.project_root() 派生，与
+    //    WorkspaceFs 同根推导不引入第二个路径真相源
+    let build_cfg = PrototypeBuildCfg {
+        npm_path: deps.cfg.prototype.npm_path.clone(),
+        build_timeout_secs: deps.cfg.prototype.build_timeout_secs,
+    };
+    let abs_work_dir = ws.project_root().join(PROTOTYPE_WORK_DIR);
+    let prepared: anyhow::Result<()> = async {
+        let scaffold_root = std::path::PathBuf::from(&deps.cfg.prototype.scaffold_root);
+        let copied = scaffold::install_scaffold(&ws, &scaffold_root).await?;
+        tracing::info!(project_id, baseline_id, copied, "脚手架落位完成");
+        scaffold::ensure_node_modules(&abs_work_dir, &deps.cfg.prototype).await?;
+        Ok(())
+    }
+    .await;
+    if let Err(e) = prepared {
+        let error = format!("原型脚手架落位失败: {e:#}");
+        tracing::warn!(
+            project_id,
+            run_id = store.run_id(),
+            error = %e,
+            "原型脚手架落位失败"
+        );
+        finish_run_by_id(&deps.db, store.run_id(), "failed", Some(error.clone())).await?;
+        deps.queue.fail(job.id, job.claimed_at, &error).await?;
+        notify_event(
+            &deps.db,
+            &RunEvent {
+                project_id,
+                kind: EV_RUN_FAILED.to_string(),
+                payload: json!({ "runId": store.run_id(), "batch": 0, "error": error }),
+            },
+        )
+        .await?;
+        return Ok(());
+    }
 
     // 5. 装配：单工具 registry + 系统提示词 + 干净上下文（不继承聊天/旧原型历史，
     //    输入已装配进提示词）；挂 batch=0 节流 sink = 过程流（思考/正文/工具名）
     //    以 agent_delta 送达前端原型抽屉（聊天页按 batch===0 过滤忽略）
     let notifier = ThrottledNotifier::with_batch(&deps.db, project_id, Some(0));
     let config = SessionConfig {
-        system_prompt: prototype_prompt::build_prototype_system_prompt(&inputs, &seeds_dir),
+        system_prompt: prototype_prompt::build_prototype_system_prompt(&inputs),
         workspace_root: deps.cfg.workspace_root.clone(),
         max_turns: deps.cfg.agent_max_turns,
         max_cost_cny: deps.cfg.agent_max_cost_cny,
@@ -1092,6 +1131,7 @@ async fn run_prototype_job(
     let engine = LoopEngine::new(provider, ToolRegistry::prototype(), Some(store.clone()))
         .with_db(deps.db.clone())
         .with_llm(Arc::clone(&deps.llm))
+        .with_prototype_build(build_cfg.clone())
         .with_text_sink(notifier.sink())
         .with_tool_sink(notifier.tool_sink());
     // engine 错误转 Failed 收口，保证事件送达
@@ -1112,47 +1152,18 @@ async fn run_prototype_job(
     //    batch=0 永远排最后，不能用）
     match outcome {
         LoopOutcome::Completed { text } => {
-            // 搬运登记（模型落笔 prototype_work/ → 代码搬运到 artifacts/prototype/）
-            let registered = artifact_domain::register_prototype(
-                &deps.db,
-                &ws,
-                PrototypeRegisterInput {
-                    source_dir_rel_path: PROTOTYPE_WORK_DIR.to_string(),
-                    baseline_id,
-                },
-            )
-            .await;
-            match registered {
-                Ok(artifact) => {
-                    finish_run_by_id(&deps.db, store.run_id(), "completed", Some(text.clone()))
-                        .await?;
-                    deps.queue.complete(job.id, job.claimed_at).await?;
-                    notify_event(
-                        &deps.db,
-                        &RunEvent {
-                            project_id,
-                            kind: EV_RUN_FINISHED.to_string(),
-                            payload: json!({
-                                "runId": store.run_id(),
-                                "batch": 0,
-                                "status": "completed",
-                                "artifactId": artifact.id,
-                                "summary": text,
-                            }),
-                        },
-                    )
-                    .await?;
-                    tracing::info!(
+            // 收口 worker 侧兜底构建（ADR-024 决策 4）：不能信任"agent 说过 build 过"——
+            // 模型可能谎报或最后一批改动后忘跑；worker 幂等重跑一次保证 dist 与源码
+            // 一致，构建不通过绝不登记（TSX 质量闸门），失败与 LLM 失败同收口通道
+            match prototype_support::run_build(&abs_work_dir, &build_cfg).await {
+                Err(build_err) => {
+                    let error = format!("原型收口构建失败: {build_err:#}");
+                    tracing::warn!(
                         project_id,
                         run_id = store.run_id(),
-                        artifact_id = artifact.id,
-                        baseline_id,
-                        "原型生成完成并已登记"
+                        error = %build_err,
+                        "原型收口构建失败"
                     );
-                }
-                Err(e) => {
-                    let error = format!("原型登记失败: {e:#}");
-                    tracing::warn!(project_id, run_id = store.run_id(), error = %e, "原型登记失败");
                     finish_run_by_id(&deps.db, store.run_id(), "failed", Some(error.clone()))
                         .await?;
                     deps.queue.fail(job.id, job.claimed_at, &error).await?;
@@ -1165,6 +1176,84 @@ async fn run_prototype_job(
                         },
                     )
                     .await?;
+                }
+                Ok(_) => {
+                    // 登记口径收窄到 dist（ADR-024）：产物目录只含自包含构建产物
+                    // （可预览），TSX 源码留 workspace 供对话迭代（ADR-021 占位）复用，
+                    // 不进 artifacts
+                    let registered = artifact_domain::register_prototype(
+                        &deps.db,
+                        &ws,
+                        PrototypeRegisterInput {
+                            source_dir_rel_path: format!("{PROTOTYPE_WORK_DIR}/dist"),
+                            baseline_id,
+                        },
+                    )
+                    .await;
+                    match registered {
+                        Ok(artifact) => {
+                            finish_run_by_id(
+                                &deps.db,
+                                store.run_id(),
+                                "completed",
+                                Some(text.clone()),
+                            )
+                            .await?;
+                            deps.queue.complete(job.id, job.claimed_at).await?;
+                            notify_event(
+                                &deps.db,
+                                &RunEvent {
+                                    project_id,
+                                    kind: EV_RUN_FINISHED.to_string(),
+                                    payload: json!({
+                                        "runId": store.run_id(),
+                                        "batch": 0,
+                                        "status": "completed",
+                                        "artifactId": artifact.id,
+                                        "summary": text,
+                                    }),
+                                },
+                            )
+                            .await?;
+                            tracing::info!(
+                                project_id,
+                                run_id = store.run_id(),
+                                artifact_id = artifact.id,
+                                baseline_id,
+                                "原型生成完成并已登记"
+                            );
+                        }
+                        Err(e) => {
+                            let error = format!("原型登记失败: {e:#}");
+                            tracing::warn!(
+                                project_id,
+                                run_id = store.run_id(),
+                                error = %e,
+                                "原型登记失败"
+                            );
+                            finish_run_by_id(
+                                &deps.db,
+                                store.run_id(),
+                                "failed",
+                                Some(error.clone()),
+                            )
+                            .await?;
+                            deps.queue.fail(job.id, job.claimed_at, &error).await?;
+                            notify_event(
+                                &deps.db,
+                                &RunEvent {
+                                    project_id,
+                                    kind: EV_RUN_FAILED.to_string(),
+                                    payload: json!({
+                                        "runId": store.run_id(),
+                                        "batch": 0,
+                                        "error": error
+                                    }),
+                                },
+                            )
+                            .await?;
+                        }
+                    }
                 }
             }
         }

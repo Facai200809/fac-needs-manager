@@ -326,7 +326,7 @@ pub async fn read_artifact_file(
 /// （项目 id 由守卫查得的基线行推导，调用方无需冗余传参）。
 #[derive(Debug, Clone)]
 pub struct PrototypeRegisterInput {
-    /// 约定 prototype_work/，由 worker 收口传入
+    /// 约定 prototype_work/dist（构建产物，ADR-024），由 worker 收口传入
     pub source_dir_rel_path: String,
     /// sealed 基线（非活跃 open 基线推导）
     pub baseline_id: i64,
@@ -392,14 +392,19 @@ async fn clear_dir(ws: &WorkspaceFs, dir_prefix: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// 原型入口文件名：登记行 relative_path 与目录级预览的默认页恒指向它
+const PROTOTYPE_ENTRY: &str = "index.html";
+
 /// 登记原型：目录搬运变体（ADR-021，sealed 冻结例外唯一口）。
 ///   1. 守卫：基线存在且 status=sealed（否则 PrototypeBaselineNotSealed——原型
 ///      登记目标必然是 sealed 基线，与五类"活跃 open 基线"语义结构性不同）
 ///   2. 守卫：源目录存在且非空（SourceMissing）；路径经 WorkspaceFs 前缀校验（红线 §2）
-///   3. 目标 = artifacts/prototype/baseline{version_no}/；覆盖先清空目标目录
+///   3. 守卫：源目录根必须有入口 index.html（登记行与 iframe 预览都以它为默认页，
+///      缺入口 = 死链，必须 fail-fast 而非静默登记）
+///   4. 目标 = artifacts/prototype/baseline{version_no}/；覆盖先清空目标目录
 ///      （预览端点暴露目录内全部文件，残留旧文件 = 预览到已被覆盖的脏页面）
-///   4. 搬运：源目录逐文件读写到目标（复用 WorkspaceFs list + read + write）
-///   5. 入库/覆盖：UNIQUE (baseline_id, prototype) 命中 → UPDATE relative_path/
+///   5. 搬运：源目录逐文件读写到目标（复用 WorkspaceFs list + read + write）
+///   6. 入库/覆盖：UNIQUE (baseline_id, prototype) 命中 → UPDATE relative_path/
 ///      updated_at；否则 INSERT；relative_path = 入口 index.html 完整相对路径
 ///
 /// fs 先搬后入库（孤儿下次覆盖自愈，与既有 register 同序）；成功 NOTIFY EV_ARTIFACT_UPDATED
@@ -413,6 +418,7 @@ pub async fn register_prototype(
         .await?
         .ok_or(ArtifactError::PrototypeBaselineNotSealed)?;
     let project_id = baseline.project_id;
+    let source_dir = input.source_dir_rel_path.trim_end_matches('/');
 
     // 2. 源目录守卫：路径校验 + 存在且非空
     ws.resolve(&input.source_dir_rel_path)
@@ -436,14 +442,15 @@ pub async fn register_prototype(
         ));
     }
 
-    // 3. 目标目录：覆盖先清子目录（安全要求而非洁癖）；源目录下的种子目录
-    //    （prototype_work/_seeds/）先清掉——种子是开工脚手架，不进原型产物目录
-    //    （预览与登记行暴露的应是模型产出页面本身）
-    clear_dir(
-        ws,
-        &format!("{}/_seeds", input.source_dir_rel_path.trim_end_matches('/')),
-    )
-    .await?;
+    // 3. 入口守卫：登记行 relative_path 与 iframe 目录级预览的默认页都恒为
+    //    index.html（步骤 6），源目录缺入口 = 登记出死链，必须 fail-fast
+    let entry_req = format!("{source_dir}/{PROTOTYPE_ENTRY}");
+    if !ws.exists(&entry_req).await? {
+        return Err(ArtifactError::SourceMissing(entry_req));
+    }
+
+    // 4. 目标目录：覆盖先清子目录（安全要求而非洁癖：预览端点暴露目录内全部文件，
+    //    残留旧文件 = 预览到已被覆盖的脏页面）
     let target_dir = format!(
         "artifacts/{}/baseline{}",
         ArtifactType::Prototype.as_dir_name(),
@@ -451,8 +458,8 @@ pub async fn register_prototype(
     );
     clear_dir(ws, &target_dir).await?;
 
-    // 4. 搬运（先搬后入库）
-    let moved = move_dir(ws, &input.source_dir_rel_path, &target_dir).await?;
+    // 5. 搬运（先搬后入库）
+    let moved = move_dir(ws, source_dir, &target_dir).await?;
     tracing::info!(
         project_id,
         baseline_id = baseline.id,
@@ -461,9 +468,9 @@ pub async fn register_prototype(
         "原型目录已搬运"
     );
 
-    // 5. 入库/覆盖：唯一索引 (baseline_id, artifact_type) 兜底
+    // 6. 入库/覆盖：唯一索引 (baseline_id, artifact_type) 兜底
     let now = now_millis();
-    let relative_path = format!("{target_dir}/index.html");
+    let relative_path = format!("{target_dir}/{PROTOTYPE_ENTRY}");
     let existing = find_prototype(db, project_id, baseline.id).await?;
     let (action, model) = match existing {
         Some(row) => {
