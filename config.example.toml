@@ -37,6 +37,15 @@ workspace = "./workspace"
 # interview 模式单 run 轮次预算（ADR-018，默认 6；片段驱动短 run 的成本闸门）
 # interview-max-turns = 6
 
+# 原型构建链路（ADR-024，缺段全默认；仅 Node 不在标准 PATH 等环境需显式配）
+[prototype]
+# 脚手架模板根（worker 落位源，相对进程 cwd；随仓库 scaffold/prototype/ 同步上线）
+# scaffold-root = "scaffold/prototype"
+# npm 可执行文件路径（node 走 nvm 等非标准 PATH 时必须配绝对路径）
+# npm-path = "/usr/local/bin/npm"
+# 单次构建超时（秒），超时杀进程判失败（npm ci 与 npm run build 共用）
+# build-timeout-secs = 600
+
 [llm]
 # 默认项（可省略：省略时取 models 表 default = true 的行）
 default-model = "deepseek-chat"

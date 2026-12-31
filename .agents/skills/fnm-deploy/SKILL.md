@@ -12,6 +12,20 @@ description: fde-needs-manager（fnm）上线部署固定流程：停本地站 �
 - `cargo test` 全绿（本地）
 - 改动已确认需要上线（不确定时问用户）
 
+## 原型链路前置（ADR-024，仅首次上线执行）
+
+原型产物由 vite+React 工程构建，2-Cards 需要 Node 运行环境（非 Docker，环境红线）：
+
+```bash
+ssh 2-Cards "node -v"                     # 需 ≥ 20；不满足用 apt（NodeSource）或 nvm 安装
+ssh 2-Cards "cd /opt/fnm/etc && grep -A3 '^\[prototype\]' config.toml"   # 段可缺省（全默认）
+```
+
+- 暖 npm 缓存（`npm ci` 首次装一遍）在步骤 3 脚手架同步之后执行
+- `npm` 不在 worker 运行用户的 PATH 时，在 `/opt/fnm/etc/config.toml` 的 `[prototype]` 段配 `npm-path` 绝对路径
+- worker 运行用户需对 `/opt/fnm/workspace/` 有写权限（`npm ci` 与构建在项目 workspace 内建 node_modules/dist）
+- 原型 run 轮次预算核对：`[agent].max-turns` 建议 ≥ 40（构建回环多耗轮次），`max-cost-cny` 不变
+
 ## 步骤 1：停本地站
 
 ```bash
@@ -30,15 +44,19 @@ git push origin main
 
 ## 步骤 3：远程拉代码 + 编译
 
-远端 `/opt/fnm/src-repo` **不是 git 仓**，同步靠 rsync。**只同步 src/ 与 Cargo.toml/lock，绝不 rsync 整仓**（会覆盖远端 config.toml、target 构建缓存）：
+远端 `/opt/fnm/src-repo` **不是 git 仓**，同步靠 rsync。**只同步 src/、Cargo.toml/lock 与 scaffold/prototype/（白名单外一律不同步），绝不 rsync 整仓**（会覆盖远端 config.toml、target 构建缓存）：
 
 ```bash
 rsync -az --delete src/ 2-Cards:/opt/fnm/src-repo/src/
 rsync -az Cargo.toml Cargo.lock 2-Cards:/opt/fnm/src-repo/
+# 原型脚手架（ADR-024）：registry-index.json 是 include_str! 编译期依赖，缺它 cargo build 直接失败；
+# 运行时 scaffold-root 缺省 "scaffold/prototype"（相对 worker cwd）命中同一目录
+rsync -az --delete scaffold/prototype/ 2-Cards:/opt/fnm/src-repo/scaffold/prototype/
 ssh 2-Cards "cd /opt/fnm/src-repo && /root/.cargo/bin/cargo build --release --bin gateway --bin worker 2>&1 | tail -3"
 ```
 
 - 出现 `kex_exchange_identification: Connection reset` 属瞬时抖动，原样重试一次即可
+- **首次上线**（原型链路前置未做过时）脚手架同步后暖 npm 缓存：`ssh 2-Cards "cd /opt/fnm/src-repo/scaffold/prototype && npm ci"`
 - **前端有改动时**额外执行：本地 `npm run build` → `rsync -az --delete frontend/dist/ 2-Cards:/opt/fnm/frontend/dist/`（dist 是目录挂载，换文件即生效，nginx 容器不动）
 - 数据库迁移在 bin 启动时 `Migrator::up` 自动执行，无需手动跑
 

@@ -34,7 +34,7 @@
 | 完整性审计 | ✅ | 独立上下文审计执行体，七维证据规则 + 缺口登记 |
 | 会议纪要管线（安卓片段上行） | ✅ | Summarize job 与 run 串行，失败回退原文 |
 | 访谈模式（题卡 / 录音 chunk / 说话人校准） | ✅ | 移动端专用 SSE 与题卡状态表 |
-| 产品原型管线 | ✅ | sealed 基线驱动生成纯 HTML 原型，视觉基线种子外置 |
+| 产品原型管线 | ✅ | sealed 基线驱动生成 vite+React 原型工程，构建 dist 后登记预览（devl+coss 脚手架，ADR-024） |
 | Web 前端 | ✅（基础） | 对话 / 需求看板 / 产品原型 / 设置四个导航页，另有项目与模型页；`frontend/` 暂未纳入自检流水线 |
 
 > 本仓库此前没有根目录 README；本文件为新增，内容以 `ARCHITECTURE.md`、`spec/`、`decisions/` 与 `src/` 实际代码为准。
@@ -49,7 +49,7 @@ flowchart TB
     GW -->|"入队"| Q[("PG 队列<br/>claim 同项目互斥")]
     Q --> WK["worker 进程<br/>job → agent run"]
     WK --> AG["agent 主循环<br/>tool-calling"]
-    AG --> T["12 个工具<br/>需求 · 基线 · 问卷 · 访谈 · 原型"]
+    AG --> T["13 个工具<br/>需求 · 基线 · 问卷 · 访谈 · 原型"]
     AG --> H["HITL 挂起 / 恢复<br/>事务性 checkpoint"]
     GW --> DB[("PostgreSQL<br/>业务表 + 队列 + 事件")]
     WK --> DB
@@ -65,7 +65,7 @@ flowchart TB
 
 **HITL 内核来自 fac-ai-rs**：`RunStatus::Waiting`、`SuspendedCall`、`CheckpointDelta / CheckpointRestore`、PG 队列 claim 与 worker 主循环按文件拷贝，剥离 skills / MCP / memory / 多租户后按本项目领域模型改造。复用而不是重写，是为了把「中断—恢复」的一致性保证直接继承过来。
 
-**12 个工具**：`parse_document`、`workspace_files`、`ask_user`、`baseline_create`、`baseline_query`、`baseline_seal`、`requirement_query`、`requirement_write`、`artifact_registry`、`questionnaire_answer`、`interview_question`、`interview_answer`。
+**13 个工具**：`parse_document`、`workspace_files`、`ask_user`、`baseline_create`、`baseline_query`、`baseline_seal`、`requirement_query`、`requirement_write`、`artifact_registry`、`questionnaire_answer`、`interview_question`、`interview_answer`、`prototype_build`（原型模式专属，ADR-024）。
 
 ---
 

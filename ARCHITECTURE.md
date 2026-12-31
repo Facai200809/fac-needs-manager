@@ -12,8 +12,8 @@ FDE 现场需求管理：AI 主导的需求结构化引擎。FDE（销售）对�
 | 模块 | 职责 |
 |------|------|
 | shared | 领域模型与共享设施：sea-orm 实体（models）、DTO（schema）、配置加载、需求状态机领域服务、问卷条目闭合领域服务（questionnaire_domain，条目级提交/终态拒绝/自动收口，ADR-017）、queue trait + PG 队列适配（claim 同项目互斥）、WorkspaceFs（受限文件读写助手）、解析器白名单 |
-| agent | Agent 运行时：tool-calling 循环、HITL 中断恢复（RunStatus / SuspendedCall / checkpoint）、澄清问答引擎、需求结构化提取、纪要总结执行体（summarizer，独立上下文，ADR-017）、产品原型输入装配与提示词（prototype_prompt，PRD 全文 + 索引 + 三步方法论 + Tabler 模板种子 include_bytes!/include_str! 嵌入，ADR-021/023） |
-| worker | 后台任务执行：从 PG 队列 claim job、调度 agent run、状态回写、SSE 事件产出、Summarize job（纪要总结 → 文件落盘 → 消息投影 → Start 联动）、Prototype job（batch=0 一次性 run → 收口搬运登记原型，ADR-021；种子含 Tabler 资产直落 assets/，ADR-023） |
+| agent | Agent 运行时：tool-calling 循环、HITL 中断恢复（RunStatus / SuspendedCall / checkpoint）、澄清问答引擎、需求结构化提取、纪要总结执行体（summarizer，独立上下文，ADR-017）、产品原型输入装配与提示词（prototype_prompt，PRD 全文 + 索引 + 组装方法论 + 脚手架 registry 索引注入，ADR-021/024）、原型构建执行体（prototype_support，npm 受控子进程：固定命令 + cwd 钉死，prototype_build 工具与 worker 收口共用） |
+| worker | 后台任务执行：从 PG 队列 claim job、调度 agent run、状态回写、SSE 事件产出、Summarize job（纪要总结 → 文件落盘 → 消息投影 → Start 联动）、Prototype job（batch=0 一次性 run → 脚手架落位/依赖预飞 → 收口兜底构建 → dist 登记，ADR-021/024；`scaffold.rs` 读脚手架模板是 domain-extra-rule §2 登记豁免点） |
 | gateway | HTTP 边界：REST API、SSE 推送、鉴权、静态资源、任务入队（经 queue trait）、原型触发与目录级预览（/prototype + /artifacts/{aid}/preview/{*path}，ADR-021）、移动端点组 /api/mobile（token 中间件 + 片段上行 + 问卷专用 SSE，ADR-017） |
 
 前端 `frontend/`（vite + react + ts + coss/Tailwind v4）本期不纳入流水线自检，脚手架落地后再增量纳入。
@@ -71,12 +71,14 @@ src/
 │   ├── gateway.rs
 │   └── worker.rs
 ├── shared/          models/ · schema/ · config · events(SSE 事件信封唯一出口) · queue trait · workspace_fs · 领域服务（requirement_domain · questionnaire_domain 条目闭合 · interview_domain 访谈题卡/片段渲染/说话人校准，ADR-018）
-├── agent/           loop_engine · session · store(checkpoint) · tools(十件，含 baseline_seal 闭合工具与 questionnaire_answer 问卷代答闭合，ADR-017；interview 模式七件 registry 含 ask_user/baseline_seal，ADR-018/019) · auditor(独立上下文完整性审计，ADR-015) · translator(出卷题面人话化翻译者，ADR-016) · summarizer(纪要总结执行体，ADR-017)
+├── agent/           loop_engine · session · store(checkpoint) · tools(十件，含 baseline_seal 闭合工具与 questionnaire_answer 问卷代答闭合，ADR-017；interview 模式七件 registry 含 ask_user/baseline_seal，ADR-018/019；prototype 模式双件 workspace_files + prototype_build，ADR-024) · prototype_prompt(原型输入装配/提示词/registry 索引嵌入) · prototype_support(npm 受控执行体：npm_exec / run_build) · auditor(独立上下文完整性审计，ADR-015) · translator(出卷题面人话化翻译者，ADR-016) · summarizer(纪要总结执行体，ADR-017)
 ├── gateway/         api/(chat · questionnaire 问卷读+条目级答卷提交 · requirements · llm · projects · baselines · meeting 移动端片段上行 · interview 访谈上报/录音 chunk/题卡历史，ADR-018) · sse/(主 stream + 问卷专用流 + 题卡专用流共用 LISTEN 骨架) · auth(移动端 token 中间件)
-├── worker/          queue(消费者) · runner(job → agent run / Summarize 纪要 job；mode 装配/首问校准/历史折叠，ADR-018) · questionnaire(问卷写侧：出卷/取代/作废 + 摘要聚合含未闭合轮次)
+├── worker/          queue(消费者) · runner(job → agent run / Summarize 纪要 job；mode 装配/首问校准/历史折叠，ADR-018；Prototype 装配与收口，ADR-024) · scaffold(脚手架落位/依赖预飞，§2 登记豁免点) · questionnaire(问卷写侧：出卷/取代/作废 + 摘要聚合含未闭合轮次)
 ├── migration/       sea-orm 迁移
 └── test/            测试归口（按功能点拆分文件）
 frontend/            前端（vite + react + ts + coss/Tailwind v4，ADR-008），本期不入自检
+scaffold/prototype/  原型脚手架模板（ADR-024，进仓）：vite+React MPA 工程 + coss/devl 组件源码
+                     + registry-index.json 组件索引（编译期嵌入提示词）+ docs/ 精选文档 vendor
 workspace/           运行时项目工作空间（服务器侧，不入库、不提交）
 ```
 
