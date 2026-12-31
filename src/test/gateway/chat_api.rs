@@ -5,28 +5,27 @@
 
 use std::sync::Arc;
 
+use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use axum::Router;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
 use serde_json::json;
 use tower::ServiceExt;
 
-use crate::gateway::{build_router, AppState};
+use crate::gateway::{AppState, build_router};
 use crate::shared::models::agent_run::ActiveModel as RunActive;
 use crate::shared::models::base::{next_id, now_millis};
 use crate::shared::models::chat_message::{Column as MsgColumn, Entity as MsgEntity};
 use crate::shared::queue::JobQueue;
-use crate::test::common::{connect_test_db, MockQueue};
+use crate::test::common::{MockQueue, connect_test_db};
 
 fn app(db: sea_orm::DatabaseConnection, queue: Arc<dyn JobQueue>) -> Router {
     build_router(AppState {
         db,
         queue,
-        cfg: crate::test::common::test_cfg(std::env::temp_dir().join(format!(
-            "fde-chat-{}",
-            std::process::id()
-        ))),
+        cfg: crate::test::common::test_cfg(
+            std::env::temp_dir().join(format!("fde-chat-{}", std::process::id())),
+        ),
     })
 }
 
@@ -46,7 +45,9 @@ async fn post_chat(router: Router, project_id: i64, content: &str) -> axum::resp
 
 #[tokio::test]
 async fn chat_to_missing_project_returns_404() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let queue = Arc::new(MockQueue::new());
     let router = app(db.clone(), queue.clone());
 
@@ -72,7 +73,9 @@ async fn chat_to_missing_project_returns_404() {
 
 #[tokio::test]
 async fn chat_persists_message_and_enqueues_start() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let queue = Arc::new(MockQueue::new());
     let router = app(db.clone(), queue.clone());
 
@@ -122,7 +125,9 @@ async fn chat_persists_message_and_enqueues_start() {
 
 #[tokio::test]
 async fn waiting_run_resumes_with_decisions() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let queue = Arc::new(MockQueue::new());
     let router = app(db.clone(), queue.clone());
 
@@ -178,9 +183,17 @@ async fn waiting_run_resumes_with_decisions() {
     let decisions = jobs[0].2["decisions"].as_array().expect("decisions 数组");
     assert_eq!(decisions.len(), 2);
     assert!(decisions.iter().all(|d| d["value"].is_null()));
-    let deferred = jobs[0].2["deferredInput"].as_str().expect("deferredInput 字符串");
-    assert!(deferred.starts_with("[msg:"), "Resume 输入带 msg id 前缀：{deferred}");
-    assert!(deferred.ends_with("外部客户"), "deferredInput 携带原文：{deferred}");
+    let deferred = jobs[0].2["deferredInput"]
+        .as_str()
+        .expect("deferredInput 字符串");
+    assert!(
+        deferred.starts_with("[msg:"),
+        "Resume 输入带 msg id 前缀：{deferred}"
+    );
+    assert!(
+        deferred.ends_with("外部客户"),
+        "deferredInput 携带原文：{deferred}"
+    );
 
     // 答复消息 batch=None（checkpoint 恢复不加载）
     let msgs = MsgEntity::find()

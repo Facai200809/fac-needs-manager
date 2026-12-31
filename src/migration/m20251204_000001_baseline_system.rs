@@ -41,14 +41,35 @@ impl MigrationTrait for Migration {
                 Table::create()
                     .table(Alias::new("baseline_items"))
                     .if_not_exists()
-                    .col(ColumnDef::new(Alias::new("id")).big_integer().not_null().primary_key())
-                    .col(ColumnDef::new(Alias::new("project_id")).big_integer().not_null())
-                    .col(ColumnDef::new(Alias::new("baseline_id")).big_integer().not_null())
-                    .col(ColumnDef::new(Alias::new("requirement_id")).big_integer().not_null())
+                    .col(
+                        ColumnDef::new(Alias::new("id"))
+                            .big_integer()
+                            .not_null()
+                            .primary_key(),
+                    )
+                    .col(
+                        ColumnDef::new(Alias::new("project_id"))
+                            .big_integer()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(Alias::new("baseline_id"))
+                            .big_integer()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(Alias::new("requirement_id"))
+                            .big_integer()
+                            .not_null(),
+                    )
                     .col(ColumnDef::new(Alias::new("operation")).text().not_null())
                     .col(ColumnDef::new(Alias::new("rationale")).text().not_null())
                     .col(ColumnDef::new(Alias::new("before_version")).integer())
-                    .col(ColumnDef::new(Alias::new("created_at")).big_integer().not_null())
+                    .col(
+                        ColumnDef::new(Alias::new("created_at"))
+                            .big_integer()
+                            .not_null(),
+                    )
                     .to_owned(),
             )
             .await?;
@@ -68,7 +89,9 @@ impl MigrationTrait for Migration {
             .alter_table(
                 Table::alter()
                     .table(Alias::new("requirements"))
-                    .add_column_if_not_exists(ColumnDef::new(Alias::new("deleted_at")).big_integer())
+                    .add_column_if_not_exists(
+                        ColumnDef::new(Alias::new("deleted_at")).big_integer(),
+                    )
                     .to_owned(),
             )
             .await?;

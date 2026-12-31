@@ -15,7 +15,7 @@ use futures::StreamExt;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder};
 
 use crate::agent::provider::{LlmProvider, LlmResolver, StreamEvent};
-use crate::shared::audit_domain::{self, parse_audit_json, DimensionAudit, GateStatus};
+use crate::shared::audit_domain::{self, DimensionAudit, GateStatus, parse_audit_json};
 use crate::shared::baseline_domain::active_baseline;
 use crate::shared::models::completeness_audit::Entity as AuditEntity;
 use crate::shared::models::gap_item::{self, STATUS_CLOSED};
@@ -150,7 +150,10 @@ pub async fn run_audit(
 ///    evidenceIds / gap 带建议提问）
 ///
 /// 禁止：注入任何对话历史 / chat_messages / 问卷轮次内容。
-pub(crate) fn build_audit_prompt(entries: &[AuditEntry], closed_gaps: &[gap_item::Model]) -> String {
+pub(crate) fn build_audit_prompt(
+    entries: &[AuditEntry],
+    closed_gaps: &[gap_item::Model],
+) -> String {
     let mut p = String::from(
         "你是需求完整性审计者。对本项目的需求条目集做一次独立完整性审计，\
          判定系统描述在七个维度上的覆盖程度。你与对话过程完全隔离，只能依据下面给到的\

@@ -5,27 +5,25 @@
 
 use std::sync::Arc;
 
+use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use axum::Router;
 use sea_orm::{ActiveModelTrait, EntityTrait, Set};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tower::ServiceExt;
 
-use crate::gateway::{build_router, AppState};
+use crate::gateway::{AppState, build_router};
 use crate::shared::baseline_domain;
 use crate::shared::models::base::{next_id, now_millis};
 use crate::shared::models::project::ActiveModel as ProjActive;
-use crate::shared::models::questionnaire_item::{
-    ActiveModel as ItemActive, ItemStatus,
+use crate::shared::models::questionnaire_item::{ActiveModel as ItemActive, ItemStatus};
+use crate::shared::models::questionnaire_round::{ActiveModel as RoundActive, RoundStatus};
+use crate::shared::models::requirement::{
+    ActiveModel as ReqActive, Entity as ReqEntity, RequirementStatus,
 };
-use crate::shared::models::questionnaire_round::{
-    ActiveModel as RoundActive, RoundStatus,
-};
-use crate::shared::models::requirement::{ActiveModel as ReqActive, Entity as ReqEntity, RequirementStatus};
 use crate::shared::models::requirement_source::{ActiveModel as SrcActive, SourceKind};
 use crate::shared::queue::JobQueue;
-use crate::test::common::{connect_test_db, seed_all_artifacts, MockQueue};
+use crate::test::common::{MockQueue, connect_test_db, seed_all_artifacts};
 
 fn app(db: sea_orm::DatabaseConnection) -> Router {
     build_router(AppState {
@@ -105,7 +103,9 @@ async fn seed(db: &sea_orm::DatabaseConnection, status: RequirementStatus) -> (i
         project_id: Set(project_id),
         title: Set("库存盘点".to_string()),
         story: Set("作为仓库管理员，想要盘点库存，以便月底对账".to_string()),
-        acceptance_criteria: Set(json!([{ "given": "有库存", "when": "盘点", "then": "生成报告" }])),
+        acceptance_criteria: Set(
+            json!([{ "given": "有库存", "when": "盘点", "then": "生成报告" }]),
+        ),
         status: Set(status),
         version: Set(1),
         baseline_id: Set(baseline_id),
@@ -177,22 +177,24 @@ async fn seed(db: &sea_orm::DatabaseConnection, status: RequirementStatus) -> (i
 
 #[tokio::test]
 async fn requirement_list_and_detail_with_sources() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, req_id, baseline_id) = seed(&db, RequirementStatus::Drafted).await;
     let router = app(db.clone());
 
     // 看板列表：含 baselineId/originId（camelCase 注入）
-    let (status, list) = get(
-        &router,
-        format!("/api/projects/{project_id}/requirements"),
-    )
-    .await;
+    let (status, list) = get(&router, format!("/api/projects/{project_id}/requirements")).await;
     assert_eq!(status, StatusCode::OK);
     let arr = list.as_array().expect("数组");
     assert_eq!(arr.len(), 1);
     assert_eq!(arr[0]["title"], "库存盘点");
     assert_eq!(arr[0]["status"], "drafted");
-    assert_eq!(arr[0]["baselineId"], json!(baseline_id), "DTO 注入 baselineId");
+    assert_eq!(
+        arr[0]["baselineId"],
+        json!(baseline_id),
+        "DTO 注入 baselineId"
+    );
     assert_eq!(arr[0]["originId"], json!(req_id), "DTO 注入 originId");
 
     // 详情：含 sources / clarifications
@@ -204,11 +206,16 @@ async fn requirement_list_and_detail_with_sources() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(detail["sources"].as_array().expect("sources").len(), 1);
     assert_eq!(
-        detail["sources"][0]["quote"],
-        "我想要能盘点的功能",
+        detail["sources"][0]["quote"], "我想要能盘点的功能",
         "客户原话应留痕"
     );
-    assert_eq!(detail["clarifications"].as_array().expect("clarifications").len(), 1);
+    assert_eq!(
+        detail["clarifications"]
+            .as_array()
+            .expect("clarifications")
+            .len(),
+        1
+    );
     assert_eq!(detail["clarifications"][0]["question"], "盘点频率？");
     assert_eq!(detail["clarifications"][0]["status"], "open");
 
@@ -224,7 +231,9 @@ async fn requirement_list_and_detail_with_sources() {
 /// 动作端点全链：confirm 200（幂等）→ rollback 200 version+1 → retire 空/非空 rationale
 #[tokio::test]
 async fn user_action_endpoints_full_flow() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, req_id, _baseline_id) = seed(&db, RequirementStatus::Drafted).await;
     let router = app(db.clone());
     let base = format!("/api/projects/{project_id}/requirements/{req_id}");
@@ -248,8 +257,12 @@ async fn user_action_endpoints_full_flow() {
     assert_eq!(body["reason"], "not_confirmed");
 
     // retire 空 rationale → 400 rationale_required
-    let (status, body) =
-        post(&router, format!("{base}/retire"), Some(json!({"rationale": ""}))).await;
+    let (status, body) = post(
+        &router,
+        format!("{base}/retire"),
+        Some(json!({"rationale": ""})),
+    )
+    .await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "空理由应 400：{body}");
     assert_eq!(body["reason"], "rationale_required");
 
@@ -263,12 +276,12 @@ async fn user_action_endpoints_full_flow() {
     assert_eq!(status, StatusCode::OK, "retire 应 200：{body}");
     assert!(body["status"] == "confirmed" || body["status"] == "drafted");
 
-    let (_, active) = get(
-        &router,
-        format!("/api/projects/{project_id}/requirements"),
-    )
-    .await;
-    assert_eq!(active.as_array().expect("数组").len(), 0, "已废弃条目不在 active");
+    let (_, active) = get(&router, format!("/api/projects/{project_id}/requirements")).await;
+    assert_eq!(
+        active.as_array().expect("数组").len(),
+        0,
+        "已废弃条目不在 active"
+    );
 
     let (_, retired) = get(
         &router,
@@ -287,7 +300,9 @@ async fn user_action_endpoints_full_flow() {
 /// 无 open 基线（已 seal 未开新周期）→ 动作端点 409 no_open_baseline
 #[tokio::test]
 async fn actions_without_open_baseline_conflict() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, req_id, baseline_id) = seed(&db, RequirementStatus::Confirmed).await;
     seed_all_artifacts(&db, project_id).await;
     crate::test::common::seed_all_closed_audit(&db, project_id, baseline_id).await;
@@ -299,7 +314,11 @@ async fn actions_without_open_baseline_conflict() {
 
     for action in ["confirm", "rollback"] {
         let (status, body) = post(&router, format!("{base}/{action}"), None).await;
-        assert_eq!(status, StatusCode::CONFLICT, "{action} 无 open 基线应 409：{body}");
+        assert_eq!(
+            status,
+            StatusCode::CONFLICT,
+            "{action} 无 open 基线应 409：{body}"
+        );
         assert_eq!(body["reason"], "no_open_baseline");
     }
     let (status, body) = post(
@@ -308,14 +327,20 @@ async fn actions_without_open_baseline_conflict() {
         Some(json!({"rationale": "x"})),
     )
     .await;
-    assert_eq!(status, StatusCode::CONFLICT, "retire 无 open 基线应 409：{body}");
+    assert_eq!(
+        status,
+        StatusCode::CONFLICT,
+        "retire 无 open 基线应 409：{body}"
+    );
     assert_eq!(body["reason"], "no_open_baseline");
 }
 
 /// retire 软删条目在看板不可见（列表过滤已删 + 详情 404，复用领域服务口径）
 #[tokio::test]
 async fn retired_requirement_hidden_from_dashboard() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, req_id, _) = seed(&db, RequirementStatus::Drafted).await;
 
     // 软删 seeded 条目（等价 retire 语义）
@@ -336,11 +361,7 @@ async fn retired_requirement_hidden_from_dashboard() {
     let router = app(db.clone());
 
     // 列表：已删条目不出现
-    let (status, list) = get(
-        &router,
-        format!("/api/projects/{project_id}/requirements"),
-    )
-    .await;
+    let (status, list) = get(&router, format!("/api/projects/{project_id}/requirements")).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(list.as_array().expect("数组").len(), 0, "已删条目不出现");
 

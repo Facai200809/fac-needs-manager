@@ -2,11 +2,11 @@
 //!
 //! checkpoint 与消息同事务落库（domain-extra-rule §3）——HITL 一致性的根。
 
+use sea_orm::sea_query::Expr;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder, Set,
     TransactionTrait,
 };
-use sea_orm::sea_query::Expr;
 use serde_json::Value;
 
 use crate::shared::models::agent_run::{self, ActiveModel as RunActive};
@@ -78,7 +78,11 @@ impl RunStore {
     /// 新建 run 行（status=running，batch=start_batch）并绑定。
     /// ADR-010 启停联动基础：对话消息按项目维度存续，新 run（含问卷提交拉起的
     /// 延续 run）通过 load_checkpoint 继承项目全部 batch 非空历史，对话不断线
-    pub async fn new(db: &DatabaseConnection, project_id: i64, start_batch: i32) -> anyhow::Result<Self> {
+    pub async fn new(
+        db: &DatabaseConnection,
+        project_id: i64,
+        start_batch: i32,
+    ) -> anyhow::Result<Self> {
         let active = RunActive {
             id: Set(next_id()),
             project_id: Set(project_id),
@@ -175,7 +179,10 @@ impl RunStore {
             })
             .collect();
         // 防御：跳过首条 system 消息（system prompt 不持久化，运行时注入）
-        if messages.first().is_some_and(|m| m.role == SchemaRole::System) {
+        if messages
+            .first()
+            .is_some_and(|m| m.role == SchemaRole::System)
+        {
             messages.remove(0);
         }
         // 防御：修复历史损伤的 tool 配对序列（DeepSeek/OpenAI 全量校验 call_id 配对）
@@ -302,9 +309,7 @@ pub(crate) fn repair_tool_pairing(messages: Vec<Message>) -> Vec<Message> {
         if !unanswered.is_empty() {
             let blocks: Vec<ContentBlock> = unanswered
                 .drain(..)
-                .map(|id| {
-                    ContentBlock::tool_result_ok(id, "（工具结果因历史数据损坏缺失）")
-                })
+                .map(|id| ContentBlock::tool_result_ok(id, "（工具结果因历史数据损坏缺失）"))
                 .collect();
             out.push(Message {
                 role: SchemaRole::Tool,
@@ -337,7 +342,9 @@ pub(crate) fn dedupe_tool_results(messages: Vec<Message>) -> Vec<Message> {
     for m in &messages {
         for b in &m.content {
             if let ContentBlock::ToolResult {
-                tool_use_id, content, ..
+                tool_use_id,
+                content,
+                ..
             } = b
             {
                 latest.insert(tool_use_id.clone(), content.clone());
@@ -358,7 +365,11 @@ pub(crate) fn dedupe_tool_results(messages: Vec<Message>) -> Vec<Message> {
                 continue;
             }
             // 首次出现的位置就地写入最新内容
-            if let ContentBlock::ToolResult { tool_use_id, content, .. } = &mut b
+            if let ContentBlock::ToolResult {
+                tool_use_id,
+                content,
+                ..
+            } = &mut b
                 && let Some(newest) = latest.get(tool_use_id)
             {
                 *content = newest.clone();

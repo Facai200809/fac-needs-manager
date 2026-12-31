@@ -7,30 +7,30 @@
 
 use std::sync::Arc;
 
+use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use axum::Router;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
 use serde_json::json;
 use tower::ServiceExt;
 
-use crate::gateway::{build_router, AppState};
+use crate::gateway::{AppState, build_router};
 use crate::shared::baseline_domain;
 use crate::shared::models::agent_run::ActiveModel as RunActive;
 use crate::shared::models::base::{next_id, now_millis};
-use crate::shared::models::baseline::{Entity as BaselineEntity, BaselineStatus};
+use crate::shared::models::baseline::{BaselineStatus, Entity as BaselineEntity};
 use crate::shared::models::project::ActiveModel as ProjActive;
 use crate::shared::models::questionnaire_item::{ActiveModel as ItemActive, ItemStatus};
 use crate::shared::models::questionnaire_round::{
     ActiveModel as RoundActive, Column as RoundColumn, Entity as RoundEntity, RoundPurpose,
     RoundStatus,
 };
-use crate::shared::models::requirement::{
-    ActiveModel as ReqActive, RequirementStatus,
-};
+use crate::shared::models::requirement::{ActiveModel as ReqActive, RequirementStatus};
 use crate::shared::queue::JobQueue;
-use crate::test::common::{connect_test_db, MockQueue};
-use crate::worker::questionnaire::{ensure_rounds_on_suspend, QuestionDraft, SuspendContext, SuspendSnapshot};
+use crate::test::common::{MockQueue, connect_test_db};
+use crate::worker::questionnaire::{
+    QuestionDraft, SuspendContext, SuspendSnapshot, ensure_rounds_on_suspend,
+};
 
 fn app(db: sea_orm::DatabaseConnection, queue: Arc<dyn JobQueue>) -> Router {
     build_router(AppState {
@@ -43,7 +43,12 @@ fn app(db: sea_orm::DatabaseConnection, queue: Arc<dyn JobQueue>) -> Router {
 }
 
 /// 插入指定状态的需求条目（挂指定基线，物化模型 seal scope = open 基线条目集）
-async fn seed_req(db: &sea_orm::DatabaseConnection, project_id: i64, baseline_id: i64, status: crate::shared::models::requirement::RequirementStatus) -> i64 {
+async fn seed_req(
+    db: &sea_orm::DatabaseConnection,
+    project_id: i64,
+    baseline_id: i64,
+    status: crate::shared::models::requirement::RequirementStatus,
+) -> i64 {
     let now = now_millis();
     let id = next_id();
     ReqActive {
@@ -69,7 +74,9 @@ async fn seed_req(db: &sea_orm::DatabaseConnection, project_id: i64, baseline_id
 /// 出定稿确认卷 → round.purpose/baseline_id 正确（worker 落库口径）
 #[tokio::test]
 async fn seal_round_purpose_and_baseline_id_recorded() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let baseline_id = baseline_domain::ensure_initial_baseline(&*db, project_id)
         .await
@@ -150,10 +157,7 @@ async fn seal_round_purpose_and_baseline_id_recorded() {
 }
 
 /// 预置：项目 + open 基线 + waiting run + 定稿确认卷（collecting）+ 指定状态的条目
-async fn seed_seal_round(
-    db: &sea_orm::DatabaseConnection,
-    confirmed: bool,
-) -> (i64, i64, i64) {
+async fn seed_seal_round(db: &sea_orm::DatabaseConnection, confirmed: bool) -> (i64, i64, i64) {
     let now = now_millis();
     let project_id = next_id();
     ProjActive {
@@ -281,7 +285,9 @@ async fn submit(
 /// 不存在 409 分支；判定对象新鲜性由工具前置的独立审计保证）
 #[tokio::test]
 async fn submit_seal_round_accepts_and_defers_seal_to_tool() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, round_id, baseline_id) = seed_seal_round(&db, true).await;
     let queue = Arc::new(MockQueue::new());
     let router = app(db.clone(), queue.clone());
@@ -293,7 +299,11 @@ async fn submit_seal_round_accepts_and_defers_seal_to_tool() {
         json!({"answers": [{"questionKey": "confirm", "answer": "确认定稿"}]}),
     )
     .await;
-    assert_eq!(status, StatusCode::ACCEPTED, "定稿卷提交应 202 受理：{body}");
+    assert_eq!(
+        status,
+        StatusCode::ACCEPTED,
+        "定稿卷提交应 202 受理：{body}"
+    );
 
     // 答卷本身照常提交（round=submitted，联动入队）
     let round = RoundEntity::find_by_id(round_id)
@@ -313,7 +323,10 @@ async fn submit_seal_round_accepts_and_defers_seal_to_tool() {
         .expect("存在");
     assert_eq!(b.status, BaselineStatus::Open);
     assert!(
-        b.snapshot.as_array().map(|a| a.is_empty()).unwrap_or(b.snapshot.is_null()),
+        b.snapshot
+            .as_array()
+            .map(|a| a.is_empty())
+            .unwrap_or(b.snapshot.is_null()),
         "提交阶段不冻结快照"
     );
 }

@@ -7,15 +7,15 @@
 
 use async_trait::async_trait;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::shared::models::chat_message::{Column as MsgColumn, Entity as MsgEntity, MessageRole};
 use crate::shared::models::meeting_fragment::{Column as FragmentColumn, Entity as FragmentEntity};
-use crate::shared::models::questionnaire_round::{Column as RoundColumn, Entity as RoundEntity, RoundStatus};
-use crate::shared::models::requirement_source::SourceKind;
-use crate::shared::requirement_domain::{
-    self, RequirementPayload, SourceRef, WriteError, WriteOp,
+use crate::shared::models::questionnaire_round::{
+    Column as RoundColumn, Entity as RoundEntity, RoundStatus,
 };
+use crate::shared::models::requirement_source::SourceKind;
+use crate::shared::requirement_domain::{self, RequirementPayload, SourceRef, WriteError, WriteOp};
 
 use super::{Tool, ToolContext, ToolResult, ToolSpec};
 
@@ -97,7 +97,9 @@ impl Tool for RequirementWrite {
                 Some(id) => (WriteOp::Retire { requirement_id: id }, false),
                 None => return ToolResult::error("retire 必填 requirement_id"),
             },
-            other => return ToolResult::error(format!("未知 op: {other}（可选 add/modify/retire）")),
+            other => {
+                return ToolResult::error(format!("未知 op: {other}（可选 add/modify/retire）"));
+            }
         };
 
         let sources = match parse_sources(args.get("sources")) {

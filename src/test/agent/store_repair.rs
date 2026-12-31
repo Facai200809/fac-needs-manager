@@ -29,7 +29,10 @@ fn assistant_tool_calls(ids: &[&str]) -> Message {
 fn tool_results(ids: &[&str]) -> Message {
     Message {
         role: MessageRole::Tool,
-        content: ids.iter().map(|id| ContentBlock::tool_result_ok(id.to_string(), "ok")).collect(),
+        content: ids
+            .iter()
+            .map(|id| ContentBlock::tool_result_ok(id.to_string(), "ok"))
+            .collect(),
         batch: Some(1),
         turn: Some(1),
     }
@@ -38,7 +41,9 @@ fn tool_results(ids: &[&str]) -> Message {
 fn user(text: &str) -> Message {
     Message {
         role: MessageRole::User,
-        content: vec![ContentBlock::Text { text: text.to_string() }],
+        content: vec![ContentBlock::Text {
+            text: text.to_string(),
+        }],
         batch: Some(2),
         turn: None,
     }
@@ -71,7 +76,11 @@ fn repairs_damaged_round_before_user_message() {
     ]);
     let ids = result_ids(&repaired);
     assert!(ids.iter().any(|i| i == "call-a"), "补齐 call-a：{ids:?}");
-    assert_eq!(ids.iter().filter(|i| *i == "call-b").count(), 1, "已有响应不重复");
+    assert_eq!(
+        ids.iter().filter(|i| *i == "call-b").count(),
+        1,
+        "已有响应不重复"
+    );
     // 合成消息插在"继续"之前
     let synthetic_pos = repaired
         .iter()
@@ -80,10 +89,14 @@ fn repairs_damaged_round_before_user_message() {
                 && m.content.iter().any(|b| matches!(b, ContentBlock::ToolResult { tool_use_id, .. } if tool_use_id == "call-a"))
         })
         .expect("存在合成消息");
-    let user_pos = repaired.iter().position(|m| m.role == MessageRole::User && {
-        matches!(m.content.first(), Some(ContentBlock::Text { text }) if text == "继续")
-    })
-    .expect("存在继续 user 消息");
+    let user_pos = repaired
+        .iter()
+        .position(|m| {
+            m.role == MessageRole::User && {
+                matches!(m.content.first(), Some(ContentBlock::Text { text }) if text == "继续")
+            }
+        })
+        .expect("存在继续 user 消息");
     assert!(synthetic_pos < user_pos, "合成 tool 消息必须在 user 之前");
 }
 
@@ -97,7 +110,10 @@ fn leaves_trailing_suspended_calls_untouched() {
         assistant_tool_calls(&["call-suspend"]),
     ]);
     let ids = result_ids(&repaired);
-    assert!(!ids.iter().any(|i| i == "call-suspend"), "末尾挂起不补：{ids:?}");
+    assert!(
+        !ids.iter().any(|i| i == "call-suspend"),
+        "末尾挂起不补：{ids:?}"
+    );
 }
 
 /// 完整配对的历史不动

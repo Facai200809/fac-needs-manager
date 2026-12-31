@@ -11,11 +11,13 @@ use crate::agent::provider::LlmResolver;
 use crate::agent::tools::interview_question::InterviewQuestion;
 use crate::agent::tools::{Tool, ToolContext};
 use crate::shared::audit_domain::AUDIT_DIMENSIONS;
-use crate::shared::interview_domain::{parse_card_text, QuestionCardStatus};
+use crate::shared::interview_domain::{QuestionCardStatus, parse_card_text};
 use crate::shared::models::base::next_id;
 use crate::shared::models::completeness_audit::{Column as AuditColumn, Entity as AuditEntity};
-use crate::shared::models::interview_question_card::{CardStatus, Column as CardColumn, Entity as CardEntity};
-use crate::test::common::{connect_test_db, step_text, test_resolver, MockProvider};
+use crate::shared::models::interview_question_card::{
+    CardStatus, Column as CardColumn, Entity as CardEntity,
+};
+use crate::test::common::{MockProvider, connect_test_db, step_text, test_resolver};
 use crate::test::worker::auditor_flow::{audit_text_fenced, seed_baseline_with_req};
 
 /// 纯内存上下文（不触库，仅覆盖校验类分支——校验先于落库发生）
@@ -92,7 +94,9 @@ async fn ask_requires_main_and_unknown_status_rejected() {
     let err = tool.call(json!({"status": "ask"}), &ctx()).await;
     assert!(err.is_error, "ask 缺 main 应报错");
 
-    let empty = tool.call(json!({"status": "ask", "main": "   "}), &ctx()).await;
+    let empty = tool
+        .call(json!({"status": "ask", "main": "   "}), &ctx())
+        .await;
     assert!(empty.is_error, "main 全空白应报错");
 
     let bad = tool.call(json!({"status": "shout"}), &ctx()).await;
@@ -106,7 +110,9 @@ async fn ask_requires_main_and_unknown_status_rejected() {
 /// ask 态：产出题卡 JSON（带表行 id）并写状态表（status/main/follow_ups/batch 一致）
 #[tokio::test]
 async fn ask_emits_card_json_and_persists_row() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let tool = InterviewQuestion;
     let out = tool
         .call(
@@ -136,7 +142,9 @@ async fn ask_emits_card_json_and_persists_row() {
 /// 用例覆盖——闸门要求 llm/run_id 注入，纯结构校验路径不再有 wrap_up 直通成功）
 #[tokio::test]
 async fn listen_persists_row() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let tool = InterviewQuestion;
     let c = db_ctx(&db, 2).await;
 
@@ -169,11 +177,23 @@ fn interview_registry_contains_eight_tools() {
     let registry = crate::agent::tools::ToolRegistry::interview();
     let names: Vec<String> = registry.specs().into_iter().map(|s| s.name).collect();
     assert_eq!(names.len(), 8, "interview registry 八件：{:?}", names);
-    for expected in ["interview_question", "interview_answer", "requirement_write", "requirement_query", "workspace_files", "artifact_registry", "ask_user", "baseline_seal"] {
+    for expected in [
+        "interview_question",
+        "interview_answer",
+        "requirement_write",
+        "requirement_query",
+        "workspace_files",
+        "artifact_registry",
+        "ask_user",
+        "baseline_seal",
+    ] {
         assert!(names.iter().any(|n| n == expected), "缺少 {expected}");
     }
     for excluded in ["baseline_create", "baseline_query", "questionnaire_answer"] {
-        assert!(!names.iter().any(|n| n == excluded), "{excluded} 不应出现在 interview registry");
+        assert!(
+            !names.iter().any(|n| n == excluded),
+            "{excluded} 不应出现在 interview registry"
+        );
     }
 }
 
@@ -190,10 +210,15 @@ async fn wrap_up_without_injections_rejected() {
 /// wrap_up OpenGaps → 拒绝出卡：error 附缺口清单；卡表无 wrap_up 行；审计记录照常落库
 #[tokio::test]
 async fn wrap_up_open_gaps_rejects_card_and_records_audit() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let rid = seed_baseline_with_req(&db, project_id).await;
-    let mock = Arc::new(MockProvider::new(vec![step_text(&audit_text_fenced(&[("role_goal", vec![rid])]))]));
+    let mock = Arc::new(MockProvider::new(vec![step_text(&audit_text_fenced(&[(
+        "role_goal",
+        vec![rid],
+    )]))]));
     let llm = test_resolver(&db, mock).await;
     let tool = InterviewQuestion;
 
@@ -205,7 +230,11 @@ async fn wrap_up_open_gaps_rejects_card_and_records_audit() {
         .await;
     assert!(out.is_error, "OpenGaps 应拒绝出卡");
     assert!(out.content.contains("不允许出收尾卡"), "{}", out.content);
-    assert!(out.content.contains("维度缺口"), "缺口 description 应出现在拒绝文本: {}", out.content);
+    assert!(
+        out.content.contains("维度缺口"),
+        "缺口 description 应出现在拒绝文本: {}",
+        out.content
+    );
 
     let statuses = cards_of(&db, project_id).await;
     assert!(
@@ -213,18 +242,29 @@ async fn wrap_up_open_gaps_rejects_card_and_records_audit() {
         "被拒收尾卡不得进题卡表: {:?}",
         statuses
     );
-    assert_eq!(audit_count(&db, project_id).await, 1, "审计记录照常落库存档");
+    assert_eq!(
+        audit_count(&db, project_id).await,
+        1,
+        "审计记录照常落库存档"
+    );
 }
 
 /// wrap_up AllClosed → 放行落卡：七维全 closed（evidenceIds 引用真实条目 id）
 #[tokio::test]
 async fn wrap_up_all_closed_persists_card() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let rid = seed_baseline_with_req(&db, project_id).await;
     // 七维全部 closed，证据引用真实落库条目 id（白名单外 id 会被证据校验拒绝）
-    let closed: Vec<(&str, Vec<i64>)> = AUDIT_DIMENSIONS.iter().map(|(k, _, _)| (*k, vec![rid])).collect();
-    let mock = Arc::new(MockProvider::new(vec![step_text(&audit_text_fenced(&closed))]));
+    let closed: Vec<(&str, Vec<i64>)> = AUDIT_DIMENSIONS
+        .iter()
+        .map(|(k, _, _)| (*k, vec![rid]))
+        .collect();
+    let mock = Arc::new(MockProvider::new(vec![step_text(&audit_text_fenced(
+        &closed,
+    ))]));
     let llm = test_resolver(&db, mock).await;
     let tool = InterviewQuestion;
 
@@ -251,7 +291,9 @@ async fn wrap_up_all_closed_persists_card() {
 /// wrap_up 审计 Err（两次解析失败）→ 拒绝出卡，卡表零新增
 #[tokio::test]
 async fn wrap_up_audit_error_rejects_card() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     seed_baseline_with_req(&db, project_id).await;
     let mock = Arc::new(MockProvider::new(vec![
@@ -278,7 +320,9 @@ async fn wrap_up_audit_error_rejects_card() {
 /// wrap_up Skipped（条目为空）→ 拒绝：零条目不能体面收尾
 #[tokio::test]
 async fn wrap_up_skipped_empty_entries_rejects_card() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     crate::shared::baseline_domain::ensure_initial_baseline(&*db, project_id)
         .await
@@ -304,10 +348,15 @@ async fn wrap_up_skipped_empty_entries_rejects_card() {
 /// ask/listen 不触发审计（闸门只对 wrap_up 生效）：OpenGaps 环境下照常落卡、审计零新增
 #[tokio::test]
 async fn ask_and_listen_do_not_trigger_audit() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let rid = seed_baseline_with_req(&db, project_id).await;
-    let mock = Arc::new(MockProvider::new(vec![step_text(&audit_text_fenced(&[("role_goal", vec![rid])]))]));
+    let mock = Arc::new(MockProvider::new(vec![step_text(&audit_text_fenced(&[(
+        "role_goal",
+        vec![rid],
+    )]))]));
     let llm = test_resolver(&db, mock).await;
     let tool = InterviewQuestion;
     let c = gate_ctx(&db, llm, project_id).await;
@@ -321,5 +370,9 @@ async fn ask_and_listen_do_not_trigger_audit() {
 
     let statuses = cards_of(&db, project_id).await;
     assert!(statuses.contains(&CardStatus::Ask) && statuses.contains(&CardStatus::Listen));
-    assert_eq!(audit_count(&db, project_id).await, 0, "ask/listen 不触发审计");
+    assert_eq!(
+        audit_count(&db, project_id).await,
+        0,
+        "ask/listen 不触发审计"
+    );
 }

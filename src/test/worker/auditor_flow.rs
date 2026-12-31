@@ -8,12 +8,14 @@ use std::sync::Arc;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::json;
 
-use crate::agent::auditor::{build_audit_prompt, run_audit, AuditEntry, AuditOutcome};
+use crate::agent::auditor::{AuditEntry, AuditOutcome, build_audit_prompt, run_audit};
 use crate::shared::audit_domain::{AUDIT_DIMENSIONS, DimensionStatus};
 use crate::shared::baseline_domain;
 use crate::shared::models::base::next_id;
-use crate::shared::models::gap_item::{Column as GapColumn, Entity as GapEntity, Model as GapModel};
-use crate::test::common::{connect_test_db, step_text, MockProvider};
+use crate::shared::models::gap_item::{
+    Column as GapColumn, Entity as GapEntity, Model as GapModel,
+};
+use crate::test::common::{MockProvider, connect_test_db, step_text};
 use crate::worker::runner::WorkerDeps;
 
 /// 审计 JSON 文本（markdown fence 包裹；closed_keys 闭合维带证据，其余空白带缺口）
@@ -53,7 +55,10 @@ async fn deps_with(
 }
 
 /// 预置 open 基线 + 一条条目，返回条目 id
-pub(crate) async fn seed_baseline_with_req(db: &sea_orm::DatabaseConnection, project_id: i64) -> i64 {
+pub(crate) async fn seed_baseline_with_req(
+    db: &sea_orm::DatabaseConnection,
+    project_id: i64,
+) -> i64 {
     let baseline = baseline_domain::ensure_initial_baseline(db, project_id)
         .await
         .expect("基线 #1");
@@ -82,12 +87,17 @@ pub(crate) async fn seed_baseline_with_req(db: &sea_orm::DatabaseConnection, pro
 /// 独立调用落库：fence 容忍 + closed 维计数 + 缺口落登记表
 #[tokio::test]
 async fn run_audit_records_via_mock_provider() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let r1 = seed_baseline_with_req(&db, project_id).await;
     let (deps, ws_root) = deps_with(
         &db,
-        MockProvider::new(vec![step_text(&audit_text_fenced(&[("role_goal", vec![r1])]))]),
+        MockProvider::new(vec![step_text(&audit_text_fenced(&[(
+            "role_goal",
+            vec![r1],
+        )]))]),
     )
     .await;
 
@@ -95,8 +105,16 @@ async fn run_audit_records_via_mock_provider() {
         .await
         .expect("审计应成功");
     let (audit_id, closed_count, gap_count) = match outcome {
-        AuditOutcome::Recorded { audit_id, gate, closed_count, gap_count } => {
-            assert!(matches!(gate, crate::shared::audit_domain::GateStatus::OpenGaps { .. }));
+        AuditOutcome::Recorded {
+            audit_id,
+            gate,
+            closed_count,
+            gap_count,
+        } => {
+            assert!(matches!(
+                gate,
+                crate::shared::audit_domain::GateStatus::OpenGaps { .. }
+            ));
             (audit_id, closed_count, gap_count)
         }
         other => panic!("应 Recorded: {other:?}"),
@@ -124,7 +142,9 @@ async fn run_audit_records_via_mock_provider() {
 /// 解析失败反馈重试一轮后成功（calls == 2）
 #[tokio::test]
 async fn audit_retries_once_after_parse_failure() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let r1 = seed_baseline_with_req(&db, project_id).await;
     let mock = MockProvider::new(vec![
@@ -144,7 +164,9 @@ async fn audit_retries_once_after_parse_failure() {
 /// 两次解析失败 → Err，不落任何审计记录
 #[tokio::test]
 async fn audit_fails_after_two_parse_failures() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     seed_baseline_with_req(&db, project_id).await;
     let (deps, ws_root) = deps_with(
@@ -167,11 +189,15 @@ async fn audit_fails_after_two_parse_failures() {
 /// 无 open 基线 → Skipped（不算失败）
 #[tokio::test]
 async fn run_audit_skips_without_open_baseline() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let (deps, ws_root) = deps_with(&db, MockProvider::new(vec![])).await;
 
-    let outcome = run_audit(&deps.db, &deps.llm, project_id, 1, 1, 1).await.expect("不报错");
+    let outcome = run_audit(&deps.db, &deps.llm, project_id, 1, 1, 1)
+        .await
+        .expect("不报错");
     match outcome {
         AuditOutcome::Skipped { reason } => assert!(reason.contains("无 open 基线"), "{reason}"),
         other => panic!("应 Skipped: {other:?}"),
@@ -182,14 +208,18 @@ async fn run_audit_skips_without_open_baseline() {
 /// 条目为空 → Skipped
 #[tokio::test]
 async fn run_audit_skips_with_empty_entries() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     baseline_domain::ensure_initial_baseline(&*db, project_id)
         .await
         .expect("基线 #1");
     let (deps, ws_root) = deps_with(&db, MockProvider::new(vec![])).await;
 
-    let outcome = run_audit(&deps.db, &deps.llm, project_id, 1, 1, 1).await.expect("不报错");
+    let outcome = run_audit(&deps.db, &deps.llm, project_id, 1, 1, 1)
+        .await
+        .expect("不报错");
     match outcome {
         AuditOutcome::Skipped { reason } => assert!(reason.contains("条目为空"), "{reason}"),
         other => panic!("应 Skipped: {other:?}"),

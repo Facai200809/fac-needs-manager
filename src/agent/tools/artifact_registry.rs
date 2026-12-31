@@ -5,7 +5,7 @@
 //! 成功结果带 finalPath——模型后续轮次引用最终路径，避免引用已被搬运删除的源路径。
 
 use async_trait::async_trait;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::shared::artifact_domain::{self, ArtifactError, RegisterInput};
 use crate::shared::models::artifact::ArtifactType;
@@ -47,7 +47,9 @@ impl Tool for ArtifactRegistry {
             return ToolResult::error("缺少必填参数 path（文档在 workspace 内的相对路径）");
         };
         let Some(type_str) = args.get("artifact_type").and_then(|v| v.as_str()) else {
-            return ToolResult::error("缺少必填参数 artifact_type（srs/prd/user_story/use_case_set/acceptance）");
+            return ToolResult::error(
+                "缺少必填参数 artifact_type（srs/prd/user_story/use_case_set/acceptance）",
+            );
         };
         let Some(t) = ArtifactType::parse(type_str) else {
             return ToolResult::error(format!(
@@ -60,10 +62,15 @@ impl Tool for ArtifactRegistry {
         };
         // 文件操作经 WorkspaceFs 派生根（红线 §2），工具内不自拼路径
         let ws = WorkspaceFs::from_project_root(ctx.workspace.clone());
-        match artifact_domain::register_artifact(db, &ws, ctx.project_id, RegisterInput {
-            source_rel_path: path.to_string(),
-            artifact_type: t,
-        })
+        match artifact_domain::register_artifact(
+            db,
+            &ws,
+            ctx.project_id,
+            RegisterInput {
+                source_rel_path: path.to_string(),
+                artifact_type: t,
+            },
+        )
         .await
         {
             Ok((m, version_no)) => ToolResult::ok(format!(

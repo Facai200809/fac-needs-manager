@@ -13,21 +13,21 @@
 
 use std::sync::Arc;
 
+use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use axum::Router;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
 use tower::ServiceExt;
 
-use crate::gateway::{build_router, AppState};
+use crate::gateway::{AppState, build_router};
 use crate::shared::artifact_domain::PrototypeRegisterInput;
 use crate::shared::baseline_domain;
-use crate::shared::models::base::{next_id, now_millis};
 use crate::shared::models::artifact::Entity as ArtifactEntity;
+use crate::shared::models::base::{next_id, now_millis};
 use crate::shared::models::project;
 use crate::shared::queue::JobQueue;
 use crate::shared::workspace_fs::WorkspaceFs;
-use crate::test::common::{connect_test_db, seed_all_artifacts, test_cfg, MockQueue};
+use crate::test::common::{MockQueue, connect_test_db, seed_all_artifacts, test_cfg};
 
 fn app(db: sea_orm::DatabaseConnection, ws_root: std::path::PathBuf) -> Router {
     build_router(AppState {
@@ -55,10 +55,7 @@ async fn seed_project(db: &sea_orm::DatabaseConnection, project_id: i64) {
 }
 
 /// 建带 sealed 基线的项目（真实 seal 链路：产物齐 + 审计齐 → seal），返回 (项目, 基线)
-async fn seed_sealed_project(
-    db: &sea_orm::DatabaseConnection,
-    project_id: i64,
-) -> i64 {
+async fn seed_sealed_project(db: &sea_orm::DatabaseConnection, project_id: i64) -> i64 {
     seed_project(db, project_id).await;
     let b = baseline_domain::ensure_initial_baseline(&*db, project_id)
         .await
@@ -78,9 +75,12 @@ async fn register_proto(
     _project_id: i64,
     baseline_id: i64,
 ) -> i64 {
-    ws.write("prototype_work/index.html", "<html><body>入口</body></html>".as_bytes())
-        .await
-        .expect("写入口");
+    ws.write(
+        "prototype_work/index.html",
+        "<html><body>入口</body></html>".as_bytes(),
+    )
+    .await
+    .expect("写入口");
     ws.write("prototype_work/assets/app.css", b"body{}")
         .await
         .expect("写资源");
@@ -100,7 +100,9 @@ async fn register_proto(
 /// 触发 202：缺省 baselineId 解析为最新 sealed 基线，payload {baselineId, instruction:null}
 #[tokio::test]
 async fn generate_defaults_to_latest_sealed_and_enqueues() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let ws_root = std::env::temp_dir().join(format!("fde-proto-api-gen-{project_id}"));
     let baseline_id = seed_sealed_project(&db, project_id).await;
@@ -127,7 +129,10 @@ async fn generate_defaults_to_latest_sealed_and_enqueues() {
         .await
         .expect("读响应体");
     let ack: serde_json::Value = serde_json::from_slice(&bytes).expect("JSON");
-    assert_eq!(ack["baselineId"], baseline_id as i64, "缺省 = 最新 sealed 基线");
+    assert_eq!(
+        ack["baselineId"], baseline_id as i64,
+        "缺省 = 最新 sealed 基线"
+    );
     assert!(ack["jobId"].as_i64().is_some());
 
     let jobs = queue.claim_all_for_test();
@@ -135,7 +140,10 @@ async fn generate_defaults_to_latest_sealed_and_enqueues() {
     let (_, kind, payload) = &jobs[0];
     assert_eq!(kind, "prototype");
     assert_eq!(payload["baselineId"], baseline_id as i64);
-    assert!(payload["instruction"].is_null(), "instruction 恒 None（迭代占位）");
+    assert!(
+        payload["instruction"].is_null(),
+        "instruction 恒 None（迭代占位）"
+    );
 
     std::fs::remove_dir_all(&ws_root).ok();
 }
@@ -143,7 +151,9 @@ async fn generate_defaults_to_latest_sealed_and_enqueues() {
 /// 显式基线校验：未 sealed / 跨项目 → 400；项目不存在 → 404
 #[tokio::test]
 async fn generate_rejects_invalid_explicit_baseline() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let ws_root = std::env::temp_dir().join(format!("fde-proto-api-bad-{project_id}"));
     let _baseline_id = seed_sealed_project(&db, project_id).await;
@@ -194,7 +204,9 @@ async fn generate_rejects_invalid_explicit_baseline() {
 /// 显式指定历史 sealed 基线（非最新）→ 202（前端版本切换可对任意 sealed 基线生成）
 #[tokio::test]
 async fn generate_accepts_older_sealed_baseline() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let ws_root = std::env::temp_dir().join(format!("fde-proto-api-old-{project_id}"));
     let b1 = seed_sealed_project(&db, project_id).await;
@@ -229,7 +241,11 @@ async fn generate_accepts_older_sealed_baseline() {
         )
         .await
         .expect("响应");
-    assert_eq!(resp.status(), StatusCode::ACCEPTED, "历史 sealed 基线必须可指定");
+    assert_eq!(
+        resp.status(),
+        StatusCode::ACCEPTED,
+        "历史 sealed 基线必须可指定"
+    );
     let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
         .await
         .expect("读响应体");
@@ -246,7 +262,9 @@ async fn generate_accepts_older_sealed_baseline() {
 /// 无 sealed 历史 → 400 no_sealed_baseline
 #[tokio::test]
 async fn generate_rejects_without_sealed_baseline() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let ws_root = std::env::temp_dir().join(format!("fde-proto-api-noseal-{project_id}"));
     seed_project(&db, project_id).await;
@@ -276,7 +294,9 @@ async fn generate_rejects_without_sealed_baseline() {
 /// 预览：正常路径 200 + text/html; charset=utf-8；css 资源可读；穿越 404
 #[tokio::test]
 async fn preview_serves_prototype_dir_with_mime() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let ws_root = std::env::temp_dir().join(format!("fde-proto-api-preview-{project_id}"));
     let baseline_id = seed_sealed_project(&db, project_id).await;
@@ -289,7 +309,9 @@ async fn preview_serves_prototype_dir_with_mime() {
         .clone()
         .oneshot(
             Request::builder()
-                .uri(format!("/api/projects/{project_id}/artifacts/{aid}/preview/index.html"))
+                .uri(format!(
+                    "/api/projects/{project_id}/artifacts/{aid}/preview/index.html"
+                ))
                 .body(Body::empty())
                 .expect("请求"),
         )
@@ -370,7 +392,9 @@ async fn preview_serves_prototype_dir_with_mime() {
 /// 非 prototype 行（五类产物）调预览 → 404
 #[tokio::test]
 async fn preview_rejects_non_prototype_artifact() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let ws_root = std::env::temp_dir().join(format!("fde-proto-api-nonproto-{project_id}"));
     let _baseline_id = seed_sealed_project(&db, project_id).await;
@@ -378,8 +402,10 @@ async fn preview_rejects_non_prototype_artifact() {
     // 五类产物行来自 seed_all_artifacts fixture（sealed 项目已有完整登记）
     let acceptance = ArtifactEntity::find()
         .filter(crate::shared::models::artifact::Column::ProjectId.eq(project_id))
-        .filter(crate::shared::models::artifact::Column::ArtifactType
-            .eq(crate::shared::models::artifact::ArtifactType::Acceptance))
+        .filter(
+            crate::shared::models::artifact::Column::ArtifactType
+                .eq(crate::shared::models::artifact::ArtifactType::Acceptance),
+        )
         .one(&*db)
         .await
         .expect("查五类产物行")
@@ -398,7 +424,11 @@ async fn preview_rejects_non_prototype_artifact() {
         )
         .await
         .expect("响应");
-    assert_eq!(resp.status(), StatusCode::NOT_FOUND, "非 prototype 行必须 404");
+    assert_eq!(
+        resp.status(),
+        StatusCode::NOT_FOUND,
+        "非 prototype 行必须 404"
+    );
 
     std::fs::remove_dir_all(&ws_root).ok();
 }

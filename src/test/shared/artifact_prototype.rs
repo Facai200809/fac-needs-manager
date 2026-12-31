@@ -9,11 +9,9 @@
 
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
 
-use crate::shared::artifact_domain::{
-    self, ArtifactError, PrototypeRegisterInput, RegisterInput,
-};
+use crate::shared::artifact_domain::{self, ArtifactError, PrototypeRegisterInput, RegisterInput};
 use crate::shared::baseline_domain;
-use crate::shared::models::artifact::{Entity as ArtifactEntity, ArtifactType};
+use crate::shared::models::artifact::{ArtifactType, Entity as ArtifactEntity};
 use crate::shared::models::base::{next_id, now_millis};
 use crate::shared::models::baseline::{ActiveModel as BaselineActive, BaselineStatus};
 use crate::shared::models::project;
@@ -89,7 +87,10 @@ async fn seed_open_baseline(db: &sea_orm::DatabaseConnection, project_id: i64) -
 #[test]
 fn prototype_enum_roundtrip() {
     assert_eq!(ArtifactType::Prototype.as_str(), "prototype");
-    assert_eq!(ArtifactType::parse("prototype"), Some(ArtifactType::Prototype));
+    assert_eq!(
+        ArtifactType::parse("prototype"),
+        Some(ArtifactType::Prototype)
+    );
     assert_eq!(
         serde_json::to_value(ArtifactType::Prototype).expect("序列化"),
         serde_json::json!("prototype")
@@ -97,7 +98,11 @@ fn prototype_enum_roundtrip() {
     let deserialized: ArtifactType =
         serde_json::from_value(serde_json::json!("prototype")).expect("反序列化");
     assert_eq!(deserialized, ArtifactType::Prototype);
-    assert_eq!(ArtifactType::Prototype.as_dir_name(), "prototype", "ASCII 目录名");
+    assert_eq!(
+        ArtifactType::Prototype.as_dir_name(),
+        "prototype",
+        "ASCII 目录名"
+    );
     assert_eq!(ArtifactType::Prototype.as_label(), "产品原型");
 }
 
@@ -105,7 +110,9 @@ fn prototype_enum_roundtrip() {
 /// artifacts/prototype/baseline{n}/、relative_path 指向 index.html、INSERT
 #[tokio::test]
 async fn register_prototype_moves_dir_and_inserts_row() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = pid();
     seed_project(&db, project_id).await;
     let baseline_id = seed_sealed_baseline(&db, project_id, 2).await;
@@ -137,7 +144,11 @@ async fn register_prototype_moves_dir_and_inserts_row() {
         "入口 index.html 完整相对路径"
     );
     // 目录已搬运（源删、目标在）
-    assert!(!ws.exists("prototype_work/index.html").await.expect("探测源"));
+    assert!(
+        !ws.exists("prototype_work/index.html")
+            .await
+            .expect("探测源")
+    );
     assert!(
         ws.exists("artifacts/prototype/baseline2/index.html")
             .await
@@ -160,7 +171,9 @@ async fn register_prototype_moves_dir_and_inserts_row() {
 /// 覆盖登记：预置旧文件 → 二次登记后目录内旧文件不存在（清目录防脏页面暴露）
 #[tokio::test]
 async fn register_prototype_overwrite_clears_stale_files() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = pid();
     seed_project(&db, project_id).await;
     let baseline_id = seed_sealed_baseline(&db, project_id, 1).await;
@@ -199,7 +212,10 @@ async fn register_prototype_overwrite_clears_stale_files() {
     .await
     .expect("覆盖登记");
 
-    assert_eq!(first.id, second.id, "同 (基线, prototype) 是 UPDATE 不是 INSERT");
+    assert_eq!(
+        first.id, second.id,
+        "同 (基线, prototype) 是 UPDATE 不是 INSERT"
+    );
     assert!(
         !ws.exists("artifacts/prototype/baseline1/stale.css")
             .await
@@ -216,7 +232,9 @@ async fn register_prototype_overwrite_clears_stale_files() {
 /// sealed 例外只放行 prototype：register_artifact(acceptance) 对 sealed 基线仍拒绝
 #[tokio::test]
 async fn sealed_exception_only_for_prototype() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = pid();
     seed_project(&db, project_id).await;
     let b = baseline_domain::ensure_initial_baseline(&*db, project_id)
@@ -230,7 +248,9 @@ async fn sealed_exception_only_for_prototype() {
     let ws = test_ws(project_id);
 
     // 五类对 sealed 基线仍拒绝（例外不扩大）
-    ws.write("docs/a.md", b"# A".as_slice()).await.expect("写源");
+    ws.write("docs/a.md", b"# A".as_slice())
+        .await
+        .expect("写源");
     let err = artifact_domain::register_artifact(
         &db,
         &ws,
@@ -263,7 +283,9 @@ async fn sealed_exception_only_for_prototype() {
 /// 非 sealed 基线（open）→ PrototypeBaselineNotSealed
 #[tokio::test]
 async fn register_prototype_rejects_open_baseline() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = pid();
     seed_project(&db, project_id).await;
     let baseline_id = seed_open_baseline(&db, project_id).await;
@@ -291,7 +313,9 @@ async fn register_prototype_rejects_open_baseline() {
 /// 源目录缺失（无文件）→ SourceMissing
 #[tokio::test]
 async fn register_prototype_rejects_missing_source_dir() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = pid();
     seed_project(&db, project_id).await;
     let baseline_id = seed_sealed_baseline(&db, project_id, 1).await;
@@ -307,13 +331,18 @@ async fn register_prototype_rejects_missing_source_dir() {
     )
     .await
     .expect_err("空源目录应拒绝");
-    assert!(matches!(err, ArtifactError::SourceMissing(_)), "实际 {err:?}");
+    assert!(
+        matches!(err, ArtifactError::SourceMissing(_)),
+        "实际 {err:?}"
+    );
 }
 
 /// 路径越界（`../`）→ InvalidPath
 #[tokio::test]
 async fn register_prototype_rejects_escape_path() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = pid();
     seed_project(&db, project_id).await;
     let baseline_id = seed_sealed_baseline(&db, project_id, 1).await;
@@ -335,7 +364,9 @@ async fn register_prototype_rejects_escape_path() {
 /// find_prototype：按 baseline 精确命中 / 无行 None / 跨项目隔离
 #[tokio::test]
 async fn find_prototype_scopes() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = pid();
     seed_project(&db, project_id).await;
     let baseline_id = seed_sealed_baseline(&db, project_id, 1).await;

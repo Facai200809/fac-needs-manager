@@ -3,18 +3,20 @@
 
 use std::sync::Arc;
 
-use serde_json::json;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter};
+use serde_json::json;
 
 use crate::shared::models::agent_run::{self, Column};
 use crate::shared::models::chat_message;
 use crate::shared::queue::JobQueue;
-use crate::test::common::{connect_test_db, step_text, MockQueue, MockProvider};
-use crate::worker::runner::{run_one, WorkerDeps};
+use crate::test::common::{MockProvider, MockQueue, connect_test_db, step_text};
+use crate::worker::runner::{WorkerDeps, run_one};
 
 #[tokio::test]
 async fn start_job_runs_to_completed_checkpoint() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let ws_root = std::env::temp_dir().join(format!("fde-runner-start-{}", std::process::id()));
     let project_id = 994_001;
 
@@ -89,7 +91,10 @@ async fn start_job_runs_to_completed_checkpoint() {
     assert_eq!(run.batch, 1);
     assert_eq!(run.turn, 1);
     let summary = run.summary.expect("completed 应有 summary");
-    assert_eq!(summary, "好的，我来帮您整理需求", "summary 应为收口回复文本");
+    assert_eq!(
+        summary, "好的，我来帮您整理需求",
+        "summary 应为收口回复文本"
+    );
 
     // 消息落库：用户消息 run_id 被回填，assistant 消息归属该 run
     let mut msgs = chat_message::Entity::find()
@@ -117,7 +122,9 @@ async fn start_job_runs_to_completed_checkpoint() {
 
 #[tokio::test]
 async fn start_job_with_ask_user_completes_job_as_suspended() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let ws_root = std::env::temp_dir().join(format!("fde-runner-susp-{}", std::process::id()));
     let project_id = 994_002;
 
@@ -134,7 +141,9 @@ async fn start_job_with_ask_user_completes_job_as_suspended() {
     let cfg = crate::test::common::test_cfg(ws_root.clone());
     let llm = crate::test::common::test_resolver(
         &db,
-        Arc::new(MockProvider::new(vec![crate::test::common::step_ask_user()])),
+        Arc::new(MockProvider::new(
+            vec![crate::test::common::step_ask_user()],
+        )),
     )
     .await;
     let deps = WorkerDeps {
@@ -159,7 +168,10 @@ async fn start_job_with_ask_user_completes_job_as_suspended() {
         .expect("run 应存在");
     assert_eq!(run.status, "waiting");
     let state = run.state.expect("waiting 应有 state");
-    assert!(state.to_string().contains("call-1"), "state 应含挂起调用: {state}");
+    assert!(
+        state.to_string().contains("call-1"),
+        "state 应含挂起调用: {state}"
+    );
 
     std::fs::remove_dir_all(&ws_root).ok();
 }

@@ -4,7 +4,7 @@ use axum::body::Body;
 use axum::http::Request;
 use tower::ServiceExt;
 
-use crate::gateway::{build_router, AppState};
+use crate::gateway::{AppState, build_router};
 use crate::shared::queue::pg_queue;
 use crate::test::common::connect_test_db;
 
@@ -20,7 +20,9 @@ fn test_app(db: sea_orm::DatabaseConnection) -> axum::Router {
 /// POST /api/llm/providers：创建 → 重复 409 → 列表脱敏 → 删除级联 models
 #[tokio::test]
 async fn provider_crud_with_cascade() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let router = test_app(db.clone());
 
     // 创建
@@ -61,35 +63,39 @@ async fn provider_crud_with_cascade() {
     let resp = router
         .clone()
         .oneshot(
-        Request::builder()
-            .method("POST")
-            .uri("/api/llm/models")
-            .header("content-type", "application/json")
-            .body(Body::from(
-                r#"{"name":"deepseek-chat","provider":"deepseek","isDefault":true}"#,
-            ))
-            .expect("请求"),
+            Request::builder()
+                .method("POST")
+                .uri("/api/llm/models")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    r#"{"name":"deepseek-chat","provider":"deepseek","isDefault":true}"#,
+                ))
+                .expect("请求"),
         )
         .await
-    .expect("请求");
+        .expect("请求");
     assert_eq!(resp.status(), 201);
 
     let resp = router
         .clone()
         .oneshot(
-        Request::builder()
-            .method("DELETE")
-            .uri("/api/llm/providers/deepseek")
-            .body(Body::empty())
-            .expect("请求"),
+            Request::builder()
+                .method("DELETE")
+                .uri("/api/llm/providers/deepseek")
+                .body(Body::empty())
+                .expect("请求"),
         )
         .await
-    .expect("请求");
+        .expect("请求");
     assert_eq!(resp.status(), 204);
 
     use sea_orm::EntityTrait;
     assert!(
-        crate::shared::models::llm_model::Entity::find().one(&*db).await.expect("查").is_none(),
+        crate::shared::models::llm_model::Entity::find()
+            .one(&*db)
+            .await
+            .expect("查")
+            .is_none(),
         "删除 provider 应级联清空其 models"
     );
 }
@@ -97,7 +103,9 @@ async fn provider_crud_with_cascade() {
 /// POST /api/llm/models：默认标记互斥（后设默认清零其他）；provider 不存在 400
 #[tokio::test]
 async fn model_default_exclusive_and_provider_validation() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let router = test_app(db.clone());
 
     let post = |body: &'static str, uri: &'static str| {
@@ -144,12 +152,9 @@ async fn model_default_exclusive_and_provider_validation() {
     assert_eq!(defaults[0].name, "m2", "后设默认应生效");
 
     // provider 不存在 400
-    let resp = post(
-        r#"{"name":"m3","provider":"ghost"}"#,
-        "/api/llm/models",
-    )
-    .await
-    .expect("请求");
+    let resp = post(r#"{"name":"m3","provider":"ghost"}"#, "/api/llm/models")
+        .await
+        .expect("请求");
     assert_eq!(resp.status(), 400);
 }
 
@@ -159,7 +164,9 @@ async fn model_default_exclusive_and_provider_validation() {
 /// - 非法 adapter 值 → 422（serde 反序列化拒绝）
 #[tokio::test]
 async fn adapter_enum_and_base_url_rule() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let router = test_app(db.clone());
 
     let post = |body: &'static str| {
@@ -202,7 +209,9 @@ async fn adapter_enum_and_base_url_rule() {
 /// GET 列表端点：provider 出参 apiKeySet 脱敏布尔（不回明文），model 联查 provider 逻辑名
 #[tokio::test]
 async fn list_endpoints_shape() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let router = test_app(db.clone());
 
     let resp = router
@@ -253,7 +262,10 @@ async fn list_endpoints_shape() {
     assert!(!text.contains("sk-secret"), "provider 列表不得回明文 key");
     let providers: Vec<crate::shared::schema::api::LlmProviderOut> =
         serde_json::from_slice(&body).expect("解析出参");
-    let p = providers.iter().find(|x| x.name == "list-p").expect("应有 list-p");
+    let p = providers
+        .iter()
+        .find(|x| x.name == "list-p")
+        .expect("应有 list-p");
     assert!(p.api_key_set, "设了 key 应脱敏为 apiKeySet=true");
 
     // models 列表：联查 provider 逻辑名
@@ -272,6 +284,9 @@ async fn list_endpoints_shape() {
         .expect("读响应体");
     let models: Vec<crate::shared::schema::api::LlmModelOut> =
         serde_json::from_slice(&body).expect("解析出参");
-    let m = models.iter().find(|x| x.name == "list-m").expect("应有 list-m");
+    let m = models
+        .iter()
+        .find(|x| x.name == "list-m")
+        .expect("应有 list-m");
     assert_eq!(m.provider, "list-p", "model 出参应联查 provider 逻辑名");
 }

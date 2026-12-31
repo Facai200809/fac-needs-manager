@@ -5,25 +5,25 @@
 //! "条目↔片段↔录音"对齐）——片段渲染为用户消息直通 Start run。
 //! 题卡双通道：SSE（question_card_stream 在 sse.rs）+ 历史 GET（本文件）。
 
+use axum::Json;
 use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
-use axum::Json;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, QueryOrder, Set};
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::gateway::api::meeting::next_fragment_seq;
-use crate::gateway::api::meeting::MAX_FRAGMENT_CHARS;
 use crate::gateway::AppState;
+use crate::gateway::api::meeting::MAX_FRAGMENT_CHARS;
+use crate::gateway::api::meeting::next_fragment_seq;
 use crate::shared::interview_domain;
-use crate::shared::models::interview_question_card::{
-    Column as CardColumn, Entity as CardEntity, Model as CardModel,
-};
 use crate::shared::models::agent_run;
 use crate::shared::models::agent_run_job::JobKind;
 use crate::shared::models::base::{next_id, now_millis};
 use crate::shared::models::chat_message::{ActiveModel as MsgActive, MessageRole};
+use crate::shared::models::interview_question_card::{
+    Column as CardColumn, Entity as CardEntity, Model as CardModel,
+};
 use crate::shared::models::meeting_fragment::{
     ActiveModel as FragmentActive, Column as FragmentColumn, Entity as FragmentEntity,
     Model as FragmentModel,
@@ -56,7 +56,12 @@ async fn ensure_interview_project(
     let proj = project::Entity::find_by_id(project_id)
         .one(&state.db)
         .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("服务内部错误: {e}")))?
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("服务内部错误: {e}"),
+            )
+        })?
         .ok_or_else(|| (StatusCode::NOT_FOUND, format!("项目 {project_id} 不存在")))?;
     if proj.mode != interview_domain::MODE_INTERVIEW {
         return Err((
@@ -115,8 +120,12 @@ pub async fn ingest_report(
         .map(|s| s.text.trim())
         .collect::<Vec<_>>()
         .join("\n");
-    let segments_json = serde_json::to_value(&input.segments)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("服务内部错误: {e}")))?;
+    let segments_json = serde_json::to_value(&input.segments).map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("服务内部错误: {e}"),
+        )
+    })?;
     let fragment_id = next_id();
     let fragment = FragmentActive {
         id: Set(fragment_id),
@@ -131,7 +140,12 @@ pub async fn ingest_report(
     }
     .insert(&state.db)
     .await
-    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("服务内部错误: {e}")))?;
+    .map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("服务内部错误: {e}"),
+        )
+    })?;
     // 5. interview 模式直通 Start（ADR-018 决策 2：不经纪要前置）：
     //    片段渲染为用户消息落库（带 [fragment:{id}] 标注）→ 入队 Start
     let rendered = interview_domain::render_fragment_turn(&fragment, proj.speaker_map.as_ref());
@@ -170,7 +184,14 @@ pub async fn ingest_report(
         .await
         .map_err(internal_error)?;
 
-    tracing::info!(project_id, fragment_id, job_id = job.id, seq, batch, "访谈片段已上报并入队 Start");
+    tracing::info!(
+        project_id,
+        fragment_id,
+        job_id = job.id,
+        seq,
+        batch,
+        "访谈片段已上报并入队 Start"
+    );
     Ok((
         StatusCode::ACCEPTED,
         Json(InterviewReportAck {
@@ -227,9 +248,7 @@ pub async fn upload_recording(
     // 2. 落盘经 WorkspaceFs（domain 红线 §2）；同 seq 重传覆盖同路径文件（幂等）
     let rel = format!("recordings/{:03}.webm", q.seq);
     let ws = WorkspaceFs::open(&state.cfg.workspace_root, project_id);
-    ws.write(&rel, &body)
-        .await
-        .map_err(internal_error)?;
+    ws.write(&rel, &body).await.map_err(internal_error)?;
 
     // 3. manifest 行 upsert：seq 已存在则覆盖（重传场景），否则插入
     let existing = ChunkEntity::find()
@@ -267,7 +286,12 @@ pub async fn upload_recording(
         }
     }
 
-    tracing::info!(project_id, seq = q.seq, bytes = body.len(), "录音 chunk 已落盘");
+    tracing::info!(
+        project_id,
+        seq = q.seq,
+        bytes = body.len(),
+        "录音 chunk 已落盘"
+    );
     Ok((
         StatusCode::ACCEPTED,
         Json(RecordingChunkAck {
@@ -299,17 +323,17 @@ pub async fn list_question_cards(
         .await
         .map_err(internal_error)?
         .ok_or_else(|| (StatusCode::NOT_FOUND, format!("项目 {project_id} 不存在")))?;
-    let limit = q.limit.unwrap_or(QUESTIONS_DEFAULT_LIMIT).min(QUESTIONS_MAX_LIMIT);
+    let limit = q
+        .limit
+        .unwrap_or(QUESTIONS_DEFAULT_LIMIT)
+        .min(QUESTIONS_MAX_LIMIT);
     let mut query = CardEntity::find()
         .filter(CardColumn::ProjectId.eq(project_id))
         .order_by_desc(CardColumn::Id);
     if let Some(after) = q.after {
         query = query.filter(CardColumn::Id.lt(after));
     }
-    let rows = query
-        .all(&state.db)
-        .await
-        .map_err(internal_error)?;
+    let rows = query.all(&state.db).await.map_err(internal_error)?;
     Ok(Json(rows.iter().take(limit).map(card_to_dto).collect()))
 }
 
@@ -340,5 +364,8 @@ pub(crate) async fn fragment_ref(
 }
 
 fn internal_error(e: impl std::fmt::Display) -> (StatusCode, String) {
-    (StatusCode::INTERNAL_SERVER_ERROR, format!("服务内部错误: {e}"))
+    (
+        StatusCode::INTERNAL_SERVER_ERROR,
+        format!("服务内部错误: {e}"),
+    )
 }

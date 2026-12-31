@@ -1,13 +1,13 @@
 //! worker：job 消费主循环与 run 调度
 
-pub mod queue;
 pub mod questionnaire;
+pub mod queue;
 pub mod runner;
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use tokio::sync::{watch, Semaphore};
+use tokio::sync::{Semaphore, watch};
 use tokio::task::JoinSet;
 
 use crate::worker::runner::WorkerDeps;
@@ -69,7 +69,11 @@ pub async fn run_loop(deps: WorkerDeps, mut shutdown: watch::Receiver<bool>) -> 
 }
 
 /// 单 job 包装：释放并发许可
-async fn run_job(deps: WorkerDeps, job: crate::shared::models::agent_run_job::Model, permit: tokio::sync::OwnedSemaphorePermit) {
+async fn run_job(
+    deps: WorkerDeps,
+    job: crate::shared::models::agent_run_job::Model,
+    permit: tokio::sync::OwnedSemaphorePermit,
+) {
     if let Err(e) = runner::run_one(&deps, job).await {
         tracing::warn!(error = %e, "run_one 执行失败");
     }

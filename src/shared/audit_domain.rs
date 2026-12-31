@@ -11,7 +11,7 @@ use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait, QueryFilter,
     QueryOrder, Set, TransactionTrait,
 };
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::shared::models::base::{next_id, now_millis};
 use crate::shared::models::completeness_audit::{
@@ -27,11 +27,27 @@ use crate::shared::models::requirement::{self, Entity as RequirementEntity};
 pub const AUDIT_DIMENSIONS: [(&str, &str, &str); 7] = [
     ("role_goal", "角色与目标", "每类使用者是谁、各要完成什么"),
     ("process_loop", "主流程闭环", "端到端每步有条目覆盖"),
-    ("data", "数据与生命周期", "核心实体、来源、权限、保留/归档/删除"),
-    ("identity", "身份权限", "账号、认证、找回、停用交接、可见范围"),
+    (
+        "data",
+        "数据与生命周期",
+        "核心实体、来源、权限、保留/归档/删除",
+    ),
+    (
+        "identity",
+        "身份权限",
+        "账号、认证、找回、停用交接、可见范围",
+    ),
     ("integration", "集成边界", "外部对接与\"本期不做\"清单"),
-    ("ops_basics", "运营基础件", "导入导出、通知待办、主数据配置、审计日志"),
-    ("nfr_release", "非功能与发布", "量化指标、兼容范围、验收口径、试点路径"),
+    (
+        "ops_basics",
+        "运营基础件",
+        "导入导出、通知待办、主数据配置、审计日志",
+    ),
+    (
+        "nfr_release",
+        "非功能与发布",
+        "量化指标、兼容范围、验收口径、试点路径",
+    ),
 ];
 
 /// 维度判定状态（parse 后的强类型形态）
@@ -137,8 +153,9 @@ pub fn parse_audit_json(raw: &Value) -> Result<Vec<DimensionAudit>, AuditError> 
             Some(Value::Array(ids)) => ids
                 .iter()
                 .map(|v| {
-                    v.as_i64()
-                        .ok_or_else(|| AuditError::Parse(format!("维度 {key} evidenceIds 含非数字项")))
+                    v.as_i64().ok_or_else(|| {
+                        AuditError::Parse(format!("维度 {key} evidenceIds 含非数字项"))
+                    })
                 })
                 .collect::<Result<Vec<i64>, AuditError>>()?,
             _ => Vec::new(),
@@ -189,7 +206,8 @@ pub fn parse_audit_json(raw: &Value) -> Result<Vec<DimensionAudit>, AuditError> 
 
     // 禁止跳维/重复：key 集必须恰好覆盖七维全集
     let keys: std::collections::HashSet<&str> = dims.iter().map(|d| d.key).collect();
-    let expected: std::collections::HashSet<&str> = AUDIT_DIMENSIONS.iter().map(|(k, _, _)| *k).collect();
+    let expected: std::collections::HashSet<&str> =
+        AUDIT_DIMENSIONS.iter().map(|(k, _, _)| *k).collect();
     if dims.len() != 7 || keys != expected {
         let missing: Vec<&str> = expected.difference(&keys).copied().collect();
         return Err(AuditError::Parse(format!(
@@ -242,7 +260,17 @@ pub async fn record_audit(
     summary: &str,
 ) -> Result<i64, AuditError> {
     let tx = db.begin().await?;
-    let audit_id = record_audit_tx(&tx, project_id, baseline_id, run_id, batch, turn, dims, summary).await?;
+    let audit_id = record_audit_tx(
+        &tx,
+        project_id,
+        baseline_id,
+        run_id,
+        batch,
+        turn,
+        dims,
+        summary,
+    )
+    .await?;
     tx.commit().await?;
     Ok(audit_id)
 }
@@ -261,7 +289,10 @@ async fn record_audit_tx(
 ) -> Result<i64, AuditError> {
     // 证据校验：全部 evidence_ids 必须是本项目、该基线、未删的需求条目
     if let Some(bid) = baseline_id {
-        let all_ids: Vec<i64> = dims.iter().flat_map(|d| d.evidence_ids.iter().copied()).collect();
+        let all_ids: Vec<i64> = dims
+            .iter()
+            .flat_map(|d| d.evidence_ids.iter().copied())
+            .collect();
         if !all_ids.is_empty() {
             let unique: std::collections::HashSet<i64> = all_ids.into_iter().collect();
             let rows = RequirementEntity::find()
@@ -317,7 +348,11 @@ async fn record_audit_tx(
         turn: Set(turn),
         dimensions: Set(dims_to_json(dims)),
         closed_count: Set(closed_count),
-        summary: Set(if summary.is_empty() { None } else { Some(summary.to_string()) }),
+        summary: Set(if summary.is_empty() {
+            None
+        } else {
+            Some(summary.to_string())
+        }),
         status: Set(STATUS_ACTIVE.to_string()),
         created_at: Set(now),
     }
@@ -385,7 +420,8 @@ async fn reconcile_gaps(
         .iter()
         .map(|g| (g.dimension.clone(), g.description.clone()))
         .collect();
-    let mut inserted: std::collections::HashSet<(String, String)> = std::collections::HashSet::new();
+    let mut inserted: std::collections::HashSet<(String, String)> =
+        std::collections::HashSet::new();
     for (dim, draft) in &new_gaps {
         let key = (dim.to_string(), draft.description.clone());
         if existing_keys.contains(&key) || !inserted.insert(key) {
@@ -537,7 +573,10 @@ pub async fn run_audit_all_closed(
 /// 执行者 digest（runner 注入用）：最近审计 + open 缺口清单的人读文本。
 /// 取项目最新 active 审计（含维度判定概览）+ 该审计基线下未闭合缺口；
 /// 无任何 active 审计 → None（不注入）。
-pub async fn audit_digest(db: &DatabaseConnection, project_id: i64) -> Result<Option<String>, AuditError> {
+pub async fn audit_digest(
+    db: &DatabaseConnection,
+    project_id: i64,
+) -> Result<Option<String>, AuditError> {
     let Some(audit) = AuditEntity::find()
         .filter(completeness_audit::Column::ProjectId.eq(project_id))
         .filter(completeness_audit::Column::Status.eq(STATUS_ACTIVE))
@@ -591,7 +630,13 @@ pub async fn audit_digest(db: &DatabaseConnection, project_id: i64) -> Result<Op
                     .find(|(k, _, _)| *k == g.dimension)
                     .map(|(_, n, _)| *n)
                     .unwrap_or(g.dimension.as_str());
-                format!("{}. [{}] {}（建议：{}）", i + 1, name, g.description, g.suggestion)
+                format!(
+                    "{}. [{}] {}（建议：{}）",
+                    i + 1,
+                    name,
+                    g.description,
+                    g.suggestion
+                )
             })
             .collect();
         text.push_str(&format!("\n未闭合缺口：\n{}", gap_lines.join("\n")));

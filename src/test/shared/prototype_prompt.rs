@@ -11,8 +11,8 @@
 use sea_orm::{ActiveModelTrait, Set};
 
 use crate::agent::prototype_prompt::{
-    build_prototype_system_prompt, collect_inputs, write_assets, write_seeds, ArtifactIndexEntry,
-    PrototypeInputs, RequirementIndexEntry, SEEDS_DIR,
+    ArtifactIndexEntry, PrototypeInputs, RequirementIndexEntry, SEEDS_DIR,
+    build_prototype_system_prompt, collect_inputs, write_assets, write_seeds,
 };
 use crate::shared::artifact_domain::{self, RegisterInput};
 use crate::shared::baseline_domain;
@@ -53,7 +53,10 @@ fn system_prompt_contains_prd_indexes_and_methodology() {
     let prompt = build_prototype_system_prompt(&inputs, SEEDS_DIR);
 
     // PRD 全文在场
-    assert!(prompt.contains("PRD-MARKER-12345"), "PRD 全文必须拼入系统提示词");
+    assert!(
+        prompt.contains("PRD-MARKER-12345"),
+        "PRD 全文必须拼入系统提示词"
+    );
     // 产物索引（类型 + read 路径）
     assert!(prompt.contains("需求规格说明书"));
     assert!(prompt.contains("artifacts/需求规格说明书/a.md"));
@@ -69,7 +72,10 @@ fn system_prompt_contains_prd_indexes_and_methodology() {
     assert!(prompt.contains("prototype_work"), "落笔目录");
     assert!(prompt.contains("_seeds"), "种子路径指引");
     // Tabler 视觉基座硬约束（ADR-023）
-    assert!(prompt.contains("assets/css/tabler.min.css"), "资产引用约定在场");
+    assert!(
+        prompt.contains("assets/css/tabler.min.css"),
+        "资产引用约定在场"
+    );
     assert!(prompt.contains("最相近的骨架派生"), "白名单派生纪律在场");
     assert!(prompt.contains("禁止自造类名"), "类名白名单硬约束在场");
     assert!(prompt.contains("布局纪律"), "布局方法论段在场");
@@ -82,7 +88,9 @@ fn system_prompt_contains_prd_indexes_and_methodology() {
 /// 采集：sealed 基线五产物 + baselined 条目 → PRD 全文 + 四产物索引 + 条目索引
 #[tokio::test]
 async fn collect_inputs_assembles_from_sealed_baseline() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = crate::shared::models::base::next_id();
     // workspace 与 seed_all_artifacts fixture 同根（产物文件登记自该根目录）
     let ws_root = std::env::temp_dir().join(format!("fde-seed-artifacts-{project_id}"));
@@ -145,7 +153,9 @@ async fn collect_inputs_assembles_from_sealed_baseline() {
 /// PRD 登记行缺失 → Err（数据异常 fail-fast）
 #[tokio::test]
 async fn collect_inputs_fails_without_prd() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = crate::shared::models::base::next_id();
     let ws_root = std::env::temp_dir().join(format!("fde-proto-prompt-miss-{project_id}"));
     let ws = WorkspaceFs::open(&ws_root, project_id);
@@ -197,7 +207,11 @@ async fn write_assets_materializes_tabler_assets() {
         .read("prototype_work/assets/css/tabler.min.css")
         .await
         .expect("读主样式");
-    assert!(css.len() > 500_000, "主样式应为官方完整构建产物：{}", css.len());
+    assert!(
+        css.len() > 500_000,
+        "主样式应为官方完整构建产物：{}",
+        css.len()
+    );
 
     std::fs::remove_dir_all(&root).ok();
 }
@@ -238,7 +252,9 @@ async fn write_seeds_materializes_all_seed_files() {
     // 骨架页引用 Tabler 资产相对路径且无外链（assets 预置纪律）
     for name in ["home.html", "list.html"] {
         let html = String::from_utf8_lossy(
-            &ws.read(&format!("{SEEDS_DIR}/{name}")).await.expect("读骨架"),
+            &ws.read(&format!("{SEEDS_DIR}/{name}"))
+                .await
+                .expect("读骨架"),
         )
         .to_string();
         assert!(

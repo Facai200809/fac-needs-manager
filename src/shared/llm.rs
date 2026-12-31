@@ -9,10 +9,7 @@ use crate::shared::config::LlmConfig;
 use crate::shared::models::{base::now_millis, llm_model, llm_provider};
 
 /// 两表全空且 TOML 配置了双表时写入种子（幂等；已行管理 API 接管）
-pub async fn seed_llm_if_empty(
-    db: &DatabaseConnection,
-    llm: &LlmConfig,
-) -> anyhow::Result<()> {
+pub async fn seed_llm_if_empty(db: &DatabaseConnection, llm: &LlmConfig) -> anyhow::Result<()> {
     // 任何一张表有行即视为已初始化
     let seeded = llm_model::Entity::find().one(db).await?.is_some()
         || llm_provider::Entity::find().one(db).await?.is_some();

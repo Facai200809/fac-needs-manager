@@ -14,22 +14,24 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
 use futures::Stream;
-use serde_json::json;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
+use serde_json::json;
 use tower::ServiceExt;
 
-use crate::agent::tools::ToolSpec;
 use crate::agent::provider::{LlmProvider, StreamEvent};
+use crate::agent::tools::ToolSpec;
 use crate::shared::models::agent_run::{Column as RunColumn, Entity as RunEntity};
-use crate::shared::models::artifact::{Column as ArtifactColumn, Entity as ArtifactEntity, ArtifactType};
+use crate::shared::models::artifact::{
+    ArtifactType, Column as ArtifactColumn, Entity as ArtifactEntity,
+};
 use crate::shared::models::base::{next_id, now_millis};
 use crate::shared::models::chat_message::{Column as MsgColumn, Entity as MsgEntity};
 use crate::shared::models::project;
 use crate::shared::queue::JobQueue;
 use crate::shared::schema::chat::ConversationHistory;
 use crate::shared::workspace_fs::WorkspaceFs;
-use crate::test::common::{connect_test_db, step_text, MockQueue};
-use crate::worker::runner::{run_one, WorkerDeps};
+use crate::test::common::{MockQueue, connect_test_db, step_text};
+use crate::worker::runner::{WorkerDeps, run_one};
 
 /// 录制型 Mock provider：记录每次调用的 system 提示词与工具规格清单，
 /// 并按序回放预置步骤（分支装配断言用）
@@ -86,10 +88,16 @@ fn next_step(steps: &Mutex<Vec<Vec<StreamEvent>>>, idx: &Mutex<usize>) -> Vec<St
         .unwrap_or_else(|e| e.into_inner())
         .get(i)
         .cloned()
-        .unwrap_or_else(|| vec![
-            StreamEvent::TextDelta("(mock 无更多步骤)".to_string()),
-            StreamEvent::End { stop_reason: "end_turn".to_string(), prompt_tokens: 10, completion_tokens: 10 },
-        ])
+        .unwrap_or_else(|| {
+            vec![
+                StreamEvent::TextDelta("(mock 无更多步骤)".to_string()),
+                StreamEvent::End {
+                    stop_reason: "end_turn".to_string(),
+                    prompt_tokens: 10,
+                    completion_tokens: 10,
+                },
+            ]
+        })
 }
 
 #[async_trait::async_trait]
@@ -102,7 +110,12 @@ impl LlmProvider for RecordingProvider {
         self.system_prompts
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .extend(history.iter().filter(|m| m.role == crate::shared::schema::chat::MessageRole::System).map(|m| m.text()));
+            .extend(
+                history
+                    .iter()
+                    .filter(|m| m.role == crate::shared::schema::chat::MessageRole::System)
+                    .map(|m| m.text()),
+            );
         self.tool_names
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -170,7 +183,11 @@ async fn seed_project(db: &sea_orm::DatabaseConnection, project_id: i64) -> i64 
     b.id
 }
 
-fn proto_job(project_id: i64, baseline_id: i64, instruction: Option<&str>) -> crate::shared::models::agent_run_job::Model {
+fn proto_job(
+    project_id: i64,
+    baseline_id: i64,
+    instruction: Option<&str>,
+) -> crate::shared::models::agent_run_job::Model {
     use crate::shared::models::agent_run_job::{JobKind, JobStatus};
     let now = now_millis();
     crate::shared::models::agent_run_job::Model {
@@ -192,7 +209,9 @@ fn proto_job(project_id: i64, baseline_id: i64, instruction: Option<&str>) -> cr
 /// 种子落盘、完成后 artifacts 出现 prototype 行、job complete
 #[tokio::test]
 async fn prototype_job_runs_and_registers_artifact() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     // workspace 与 seed_all_artifacts fixture 同根（PRD 等产物文件登记自该根目录）
     let project_id = next_id();
     // workspace 与 seed_all_artifacts fixture 同根（PRD 等产物文件登记自该根目录）
@@ -233,7 +252,11 @@ async fn prototype_job_runs_and_registers_artifact() {
 
     // registry 单工具：specs 仅 workspace_files
     let tools = provider.first_tools();
-    assert_eq!(tools, vec!["workspace_files".to_string()], "prototype 单工具");
+    assert_eq!(
+        tools,
+        vec!["workspace_files".to_string()],
+        "prototype 单工具"
+    );
 
     // 系统提示词：PRD 全文（seed_all_artifacts 种子内容"种子内容"）+ 两段索引 + 种子路径
     let prompt = provider.first_system();
@@ -243,7 +266,10 @@ async fn prototype_job_runs_and_registers_artifact() {
     assert!(prompt.contains("prototype_work"), "落笔目录");
     assert!(prompt.contains("_seeds"), "种子路径指引");
     // Tabler 视觉基座纪律（ADR-023）
-    assert!(prompt.contains("assets/css/tabler.min.css"), "资产引用约定在场");
+    assert!(
+        prompt.contains("assets/css/tabler.min.css"),
+        "资产引用约定在场"
+    );
     assert!(prompt.contains("禁止自造类名"), "类名白名单硬约束在场");
 
     // 登记收口：assets 随 prototype_work/ 整体搬运进产物目录（产物自包含），
@@ -291,20 +317,25 @@ async fn prototype_job_runs_and_registers_artifact() {
     );
 
     std::fs::remove_dir_all(&ws_root).ok();
-    std::fs::remove_dir_all(std::env::temp_dir().join(format!("fde-seed-artifacts-{project_id}"))).ok();
+    std::fs::remove_dir_all(std::env::temp_dir().join(format!("fde-seed-artifacts-{project_id}")))
+        .ok();
 }
 
 /// 预算收口：max-turns 耗尽 → budget_exhausted（不登记原型）
 #[tokio::test]
 async fn prototype_job_budget_exhausted_does_not_register() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     // workspace 与 seed_all_artifacts fixture 同根（PRD 等产物文件登记自该根目录）
     let ws_root = std::env::temp_dir().join(format!("fde-seed-artifacts-{project_id}"));
     let baseline_id = seed_project(&db, project_id).await;
 
     // 每轮都调工具（预算打满）
-    let provider = Arc::new(RecordingProvider::new((0..5).map(|_| step_tool_loop()).collect()));
+    let provider = Arc::new(RecordingProvider::new(
+        (0..5).map(|_| step_tool_loop()).collect(),
+    ));
     let llm = crate::test::common::test_resolver(&db, provider.clone()).await;
     let mut cfg = (*crate::test::common::test_cfg(ws_root.clone())).clone();
     cfg.agent_max_turns = 1;
@@ -320,7 +351,10 @@ async fn prototype_job_budget_exhausted_does_not_register() {
     run_one(&deps, job.clone()).await.expect("run_one 应成功");
 
     // job 正常完成（预算耗尽是正常收口）
-    assert!(queue.completed().contains(&job.id), "预算耗尽应 complete job");
+    assert!(
+        queue.completed().contains(&job.id),
+        "预算耗尽应 complete job"
+    );
     assert!(queue.failed().is_empty());
 
     let run = RunEntity::find()
@@ -342,13 +376,16 @@ async fn prototype_job_budget_exhausted_does_not_register() {
     assert!(rows.is_empty(), "预算耗尽不得登记原型");
 
     std::fs::remove_dir_all(&ws_root).ok();
-    std::fs::remove_dir_all(std::env::temp_dir().join(format!("fde-seed-artifacts-{project_id}"))).ok();
+    std::fs::remove_dir_all(std::env::temp_dir().join(format!("fde-seed-artifacts-{project_id}")))
+        .ok();
 }
 
 /// 迭代桩：payload.instruction=Some → job failed（占位桩生效，不建 run）
 #[tokio::test]
 async fn prototype_job_instruction_stub_fails() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     // workspace 与 seed_all_artifacts fixture 同根（PRD 等产物文件登记自该根目录）
     let ws_root = std::env::temp_dir().join(format!("fde-seed-artifacts-{project_id}"));
@@ -386,13 +423,16 @@ async fn prototype_job_instruction_stub_fails() {
     assert!(runs.is_empty(), "迭代桩路径不建 run");
 
     std::fs::remove_dir_all(&ws_root).ok();
-    std::fs::remove_dir_all(std::env::temp_dir().join(format!("fde-seed-artifacts-{project_id}"))).ok();
+    std::fs::remove_dir_all(std::env::temp_dir().join(format!("fde-seed-artifacts-{project_id}")))
+        .ok();
 }
 
 /// 消息隔离：prototype run 消息 batch=0；聊天历史 GET /chat 不含 batch=0 行
 #[tokio::test]
 async fn prototype_messages_isolated_from_chat() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     // workspace 与 seed_all_artifacts fixture 同根（PRD 等产物文件登记自该根目录）
     let ws_root = std::env::temp_dir().join(format!("fde-seed-artifacts-{project_id}"));
@@ -422,7 +462,9 @@ async fn prototype_messages_isolated_from_chat() {
         .await
         .expect("查消息");
     assert!(
-        proto_msgs.iter().any(|m| m.role == crate::shared::models::chat_message::MessageRole::Assistant),
+        proto_msgs
+            .iter()
+            .any(|m| m.role == crate::shared::models::chat_message::MessageRole::Assistant),
         "原型 run 消息照常落 chat_messages（batch=0）"
     );
 
@@ -452,5 +494,6 @@ async fn prototype_messages_isolated_from_chat() {
     }
 
     std::fs::remove_dir_all(&ws_root).ok();
-    std::fs::remove_dir_all(std::env::temp_dir().join(format!("fde-seed-artifacts-{project_id}"))).ok();
+    std::fs::remove_dir_all(std::env::temp_dir().join(format!("fde-seed-artifacts-{project_id}")))
+        .ok();
 }

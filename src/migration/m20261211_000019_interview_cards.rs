@@ -23,16 +23,41 @@ impl MigrationTrait for Migration {
                 Table::create()
                     .table(Alias::new("interview_question_cards"))
                     .if_not_exists()
-                    .col(ColumnDef::new(Alias::new("id")).big_integer().not_null().primary_key())
-                    .col(ColumnDef::new(Alias::new("project_id")).big_integer().not_null())
-                    .col(ColumnDef::new(Alias::new("message_id")).big_integer().null())
+                    .col(
+                        ColumnDef::new(Alias::new("id"))
+                            .big_integer()
+                            .not_null()
+                            .primary_key(),
+                    )
+                    .col(
+                        ColumnDef::new(Alias::new("project_id"))
+                            .big_integer()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(Alias::new("message_id"))
+                            .big_integer()
+                            .null(),
+                    )
                     .col(ColumnDef::new(Alias::new("batch")).integer().null())
-                    .col(ColumnDef::new(Alias::new("status")).string_len(16).not_null())
+                    .col(
+                        ColumnDef::new(Alias::new("status"))
+                            .string_len(16)
+                            .not_null(),
+                    )
                     .col(ColumnDef::new(Alias::new("main")).text().not_null())
                     .col(ColumnDef::new(Alias::new("follow_ups")).json().not_null())
                     .col(ColumnDef::new(Alias::new("answer_summary")).text().null())
-                    .col(ColumnDef::new(Alias::new("created_at")).big_integer().not_null())
-                    .col(ColumnDef::new(Alias::new("answered_at")).big_integer().null())
+                    .col(
+                        ColumnDef::new(Alias::new("created_at"))
+                            .big_integer()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(Alias::new("answered_at"))
+                            .big_integer()
+                            .null(),
+                    )
                     .to_owned(),
             )
             .await?;

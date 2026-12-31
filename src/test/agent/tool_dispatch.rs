@@ -8,7 +8,11 @@ use crate::agent::tools::{ToolContext, ToolRegistry};
 async fn registry_has_v1_tools() {
     let reg = ToolRegistry::v1();
     let specs = reg.specs();
-    assert_eq!(specs.len(), 10, "v1 应注册十个工具（三通用 + 基线体系四件 + 产物登记 + 基线闭合 + 问卷代答）");
+    assert_eq!(
+        specs.len(),
+        10,
+        "v1 应注册十个工具（三通用 + 基线体系四件 + 产物登记 + 基线闭合 + 问卷代答）"
+    );
     assert!(reg.get("parse_document").is_some());
     assert!(reg.get("workspace_files").is_some());
     assert!(reg.get("ask_user").is_some());
@@ -58,7 +62,11 @@ async fn dispatch_write_read_list_via_workspace_files() {
         .expect("工具应存在")
         .call(json!({"action": "read", "path": "docs/产物.md"}), &ctx)
         .await;
-    assert!(res.content.contains("需求稿"), "read 应取回内容: {}", res.content);
+    assert!(
+        res.content.contains("需求稿"),
+        "read 应取回内容: {}",
+        res.content
+    );
 
     // list
     let res = reg
@@ -66,7 +74,11 @@ async fn dispatch_write_read_list_via_workspace_files() {
         .expect("工具应存在")
         .call(json!({"action": "list"}), &ctx)
         .await;
-    assert!(res.content.contains("docs/产物.md"), "list 应含产物: {}", res.content);
+    assert!(
+        res.content.contains("docs/产物.md"),
+        "list 应含产物: {}",
+        res.content
+    );
 
     // 参数缺失 → 错误结果（不 panic）
     let res = reg
@@ -110,7 +122,11 @@ async fn parse_document_tool_dispatches_parser() {
         .call(json!({"rel_path": "uploads.csv"}), &ctx)
         .await;
     assert!(!res.is_error, "解析应成功: {}", res.content);
-    assert!(res.content.contains("订单"), "解析文本应入结果: {}", res.content);
+    assert!(
+        res.content.contains("订单"),
+        "解析文本应入结果: {}",
+        res.content
+    );
 
     // 缺参数
     let res = reg

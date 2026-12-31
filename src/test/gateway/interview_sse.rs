@@ -15,23 +15,22 @@ use sea_orm::{ActiveModelTrait, Set};
 use serde_json::json;
 use tower::ServiceExt;
 
-use crate::gateway::{build_router, AppState};
-use crate::shared::events::{notify_event, RunEvent, EV_QUESTION_CARDS_CHANGED};
+use crate::gateway::{AppState, build_router};
+use crate::shared::events::{EV_QUESTION_CARDS_CHANGED, RunEvent, notify_event};
 use crate::shared::interview_domain::{MODE_INTERVIEW, QUESTION_CARD_KIND};
 use crate::shared::models::base::{next_id, now_millis};
 use crate::shared::models::chat_message::{ActiveModel as MsgActive, MessageRole};
 use crate::shared::models::interview_question_card::{ActiveModel as CardActive, CardStatus};
 use crate::shared::models::project::ActiveModel as ProjActive;
 use crate::shared::queue::JobQueue;
-use crate::test::common::{connect_test_db, MockQueue};
+use crate::test::common::{MockQueue, connect_test_db};
 
 const TOKEN: &str = "test-mobile-token";
 
 fn app(db: sea_orm::DatabaseConnection) -> axum::Router {
-    let mut cfg = (*crate::test::common::test_cfg(std::env::temp_dir().join(format!(
-        "fde-interview-sse-{}",
-        std::process::id()
-    ))))
+    let mut cfg = (*crate::test::common::test_cfg(
+        std::env::temp_dir().join(format!("fde-interview-sse-{}", std::process::id())),
+    ))
     .clone();
     cfg.gateway_api_token = Some(TOKEN.to_string());
     build_router(AppState {
@@ -131,14 +130,13 @@ async fn read_events(resp: axum::response::Response, n: usize, timeout_ms: u64) 
     events
 }
 
-async fn open_stream(
-    router: axum::Router,
-    project_id: i64,
-) -> axum::response::Response {
+async fn open_stream(router: axum::Router, project_id: i64) -> axum::response::Response {
     router
         .oneshot(
             Request::builder()
-                .uri(format!("/api/mobile/projects/{project_id}/stream/questions"))
+                .uri(format!(
+                    "/api/mobile/projects/{project_id}/stream/questions"
+                ))
                 .header("authorization", format!("Bearer {TOKEN}"))
                 .body(Body::empty())
                 .expect("请求"),
@@ -148,14 +146,19 @@ async fn open_stream(
 }
 
 /// 读取 SSE 帧并连同事件名一起收集（event 行 + data 行）
-async fn read_named_events(resp: axum::response::Response, n: usize, timeout_ms: u64) -> Vec<(String, String)> {
+async fn read_named_events(
+    resp: axum::response::Response,
+    n: usize,
+    timeout_ms: u64,
+) -> Vec<(String, String)> {
     let mut body = resp.into_body();
     let mut out = Vec::new();
     for _ in 0..n {
         let frame = tokio::time::timeout(Duration::from_millis(timeout_ms), body.frame()).await;
         match frame {
             Ok(Some(Ok(frame))) => {
-                let chunk = String::from_utf8_lossy(&frame.into_data().unwrap_or_default()).to_string();
+                let chunk =
+                    String::from_utf8_lossy(&frame.into_data().unwrap_or_default()).to_string();
                 let mut event = String::new();
                 let mut data = String::new();
                 for line in chunk.lines() {
@@ -177,7 +180,9 @@ async fn read_named_events(resp: axum::response::Response, n: usize, timeout_ms:
 /// 回放段为空：不 NOTIFY 时流上无任何 data 帧（信号流不做队列快照回放）
 #[tokio::test]
 async fn question_stream_replay_is_empty() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = seed_project(&db).await;
     seed_card(&db, project_id, CardStatus::Ask, "未闭合问题", None).await;
 
@@ -186,14 +191,19 @@ async fn question_stream_replay_is_empty() {
     assert_eq!(resp.status(), StatusCode::OK);
     // 500ms 内不应有任何事件帧（旧语义此处会回放未闭合队列）
     let events = read_events(resp, 1, 500).await;
-    assert!(events.is_empty(), "回放段必须为空（单通道：数据只在 GET）: {events:?}");
+    assert!(
+        events.is_empty(),
+        "回放段必须为空（单通道：数据只在 GET）: {events:?}"
+    );
 }
 
 /// 实时段只转发信号：NOTIFY EV_QUESTION_CARDS_CHANGED → SSE 原样转发
 /// question_cards_changed + 固定空 payload "{}"（不经 DB 富化）
 #[tokio::test]
 async fn question_stream_forwards_signal_with_empty_payload() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = seed_project(&db).await;
 
     let router = app(db.clone());
@@ -225,12 +235,26 @@ async fn question_stream_forwards_signal_with_empty_payload() {
 /// 为表内真实状态；游标 after=cardId
 #[tokio::test]
 async fn question_history_get_covers_all_with_real_state() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = seed_project(&db).await;
     let ids: Vec<i64> = vec![
-        seed_card(&db, project_id, CardStatus::Answered, "旧问题（已答）", Some("客户已确认".into())).await.0,
-        seed_card(&db, project_id, CardStatus::Ask, "待问问题一", None).await.0,
-        seed_card(&db, project_id, CardStatus::WrapUp, "收尾卡", None).await.0,
+        seed_card(
+            &db,
+            project_id,
+            CardStatus::Answered,
+            "旧问题（已答）",
+            Some("客户已确认".into()),
+        )
+        .await
+        .0,
+        seed_card(&db, project_id, CardStatus::Ask, "待问问题一", None)
+            .await
+            .0,
+        seed_card(&db, project_id, CardStatus::WrapUp, "收尾卡", None)
+            .await
+            .0,
     ];
 
     let router = app(db.clone());
@@ -238,7 +262,9 @@ async fn question_history_get_covers_all_with_real_state() {
         .clone()
         .oneshot(
             Request::builder()
-                .uri(format!("/api/mobile/projects/{project_id}/interview/questions"))
+                .uri(format!(
+                    "/api/mobile/projects/{project_id}/interview/questions"
+                ))
                 .header("authorization", format!("Bearer {TOKEN}"))
                 .body(Body::empty())
                 .expect("请求"),
@@ -246,7 +272,9 @@ async fn question_history_get_covers_all_with_real_state() {
         .await
         .expect("响应");
     assert_eq!(resp.status(), StatusCode::OK);
-    let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX).await.expect("体");
+    let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+        .await
+        .expect("体");
     let cards: serde_json::Value = serde_json::from_slice(&bytes).expect("JSON 数组");
     let arr = cards.as_array().expect("数组");
     assert_eq!(arr.len(), 3, "全部卡都在历史里（含已答卡）");
@@ -257,7 +285,10 @@ async fn question_history_get_covers_all_with_real_state() {
     for id in &ids {
         assert!(got_ids.contains(id), "历史缺卡 {id}");
     }
-    assert!(arr.iter().any(|c| c["status"] == "wrap_up"), "wrap_up 卡可追溯");
+    assert!(
+        arr.iter().any(|c| c["status"] == "wrap_up"),
+        "wrap_up 卡可追溯"
+    );
     let field_of = |id: i64, field: &str| {
         arr.iter()
             .find(|c| c["cardId"].as_i64() == Some(id))
@@ -267,11 +298,27 @@ async fn question_history_get_covers_all_with_real_state() {
             // skip_serializing_if 跳过的键视为 null（answerSummary 未闭合时不序列化）
             .unwrap_or(serde_json::Value::Null)
     };
-    assert!(field_of(ids[0], "answered").as_bool().unwrap(), "表内 answered 真实状态");
-    assert!(!field_of(ids[1], "answered").as_bool().unwrap(), "未闭合卡 answered=false");
-    assert!(!field_of(ids[2], "answered").as_bool().unwrap(), "wrap_up 卡 answered=false");
-    assert_eq!(field_of(ids[0], "answerSummary"), json!("客户已确认"), "答案摘要随行");
-    assert!(field_of(ids[1], "answerSummary").is_null(), "未闭合卡无 answerSummary 字段（skip null）");
+    assert!(
+        field_of(ids[0], "answered").as_bool().unwrap(),
+        "表内 answered 真实状态"
+    );
+    assert!(
+        !field_of(ids[1], "answered").as_bool().unwrap(),
+        "未闭合卡 answered=false"
+    );
+    assert!(
+        !field_of(ids[2], "answered").as_bool().unwrap(),
+        "wrap_up 卡 answered=false"
+    );
+    assert_eq!(
+        field_of(ids[0], "answerSummary"),
+        json!("客户已确认"),
+        "答案摘要随行"
+    );
+    assert!(
+        field_of(ids[1], "answerSummary").is_null(),
+        "未闭合卡无 answerSummary 字段（skip null）"
+    );
     // 无关项目隔离
     let other = seed_project(&db).await;
     let resp = router
@@ -285,7 +332,9 @@ async fn question_history_get_covers_all_with_real_state() {
         )
         .await
         .expect("响应");
-    let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX).await.expect("体");
+    let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+        .await
+        .expect("体");
     let cards: serde_json::Value = serde_json::from_slice(&bytes).expect("JSON 数组");
     assert_eq!(cards.as_array().expect("数组").len(), 0, "项目间隔离");
 }

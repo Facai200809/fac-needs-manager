@@ -5,7 +5,7 @@
 //! "忘配 token = 裸奔上线"的静默降级；token 不落日志（coding-rule §3 敏感信息红线）。
 
 use axum::extract::{Request, State};
-use axum::http::{header, StatusCode};
+use axum::http::{StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 
@@ -27,8 +27,17 @@ fn constant_time_eq(a: &str, b: &str) -> bool {
 /// /api/mobile 路由组统一前置：校验 `Authorization: Bearer <token>`，
 /// 与 cfg.gateway_api_token 常量时间比较；未配置 token → 503 全部拒绝；
 /// 缺失/不匹配 → 401。
-pub async fn require_api_token(State(state): State<AppState>, req: Request, next: Next) -> Response {
-    let Some(expected) = state.cfg.gateway_api_token.as_deref().filter(|t| !t.is_empty()) else {
+pub async fn require_api_token(
+    State(state): State<AppState>,
+    req: Request,
+    next: Next,
+) -> Response {
+    let Some(expected) = state
+        .cfg
+        .gateway_api_token
+        .as_deref()
+        .filter(|t| !t.is_empty())
+    else {
         return (
             StatusCode::SERVICE_UNAVAILABLE,
             "移动端点未启用（未配置 [gateway] api-token）",

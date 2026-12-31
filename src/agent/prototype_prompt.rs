@@ -193,8 +193,10 @@ blueprint 模板——骨架即视觉与结构的唯一权威，新页面必须�
 /// Tabler 官方构建产物（vendor，MIT，ADR-023），worker 直落 prototype_work/assets/，
 /// 模型零拷贝——资产量大（~1.08MB），复制环节收归系统，杜绝"模型忘复制样式表"翻车点
 const TABLER_CSS: &[u8] = include_bytes!("templates/prototype/assets/css/tabler.min.css");
-const TABLER_THEMES_CSS: &[u8] = include_bytes!("templates/prototype/assets/css/tabler-themes.min.css");
-const TABLER_VENDORS_CSS: &[u8] = include_bytes!("templates/prototype/assets/css/tabler-vendors.min.css");
+const TABLER_THEMES_CSS: &[u8] =
+    include_bytes!("templates/prototype/assets/css/tabler-themes.min.css");
+const TABLER_VENDORS_CSS: &[u8] =
+    include_bytes!("templates/prototype/assets/css/tabler-vendors.min.css");
 const TABLER_JS: &[u8] = include_bytes!("templates/prototype/assets/js/tabler.min.js");
 
 /// (落盘相对路径, 内容)——落盘基点 = prototype_work/assets/
@@ -243,7 +245,10 @@ pub async fn write_seeds(ws: &WorkspaceFs) -> anyhow::Result<String> {
         let path = format!("{SEEDS_DIR}/{name}");
         ws.write(&path, content.as_bytes()).await?;
     }
-    ws.write(&format!("{SEEDS_DIR}/blueprint-template.md"), SEED_BLUEPRINT.as_bytes())
-        .await?;
+    ws.write(
+        &format!("{SEEDS_DIR}/blueprint-template.md"),
+        SEED_BLUEPRINT.as_bytes(),
+    )
+    .await?;
     Ok(SEEDS_DIR.to_string())
 }

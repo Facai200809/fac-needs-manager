@@ -21,12 +21,25 @@ impl MigrationTrait for Migration {
                 Table::create()
                     .table(Alias::new("meeting_fragments"))
                     .if_not_exists()
-                    .col(ColumnDef::new(Alias::new("id")).big_integer().not_null().primary_key())
-                    .col(ColumnDef::new(Alias::new("project_id")).big_integer().not_null())
+                    .col(
+                        ColumnDef::new(Alias::new("id"))
+                            .big_integer()
+                            .not_null()
+                            .primary_key(),
+                    )
+                    .col(
+                        ColumnDef::new(Alias::new("project_id"))
+                            .big_integer()
+                            .not_null(),
+                    )
                     .col(ColumnDef::new(Alias::new("seq")).integer().not_null())
                     .col(ColumnDef::new(Alias::new("content")).text().not_null())
                     .col(ColumnDef::new(Alias::new("summary")).text().null())
-                    .col(ColumnDef::new(Alias::new("created_at")).big_integer().not_null())
+                    .col(
+                        ColumnDef::new(Alias::new("created_at"))
+                            .big_integer()
+                            .not_null(),
+                    )
                     .to_owned(),
             )
             .await?;
@@ -45,7 +58,11 @@ impl MigrationTrait for Migration {
             .alter_table(
                 Table::alter()
                     .table(Alias::new("questionnaire_items"))
-                    .add_column(ColumnDef::new(Alias::new("answer_source")).string_len(16).null())
+                    .add_column(
+                        ColumnDef::new(Alias::new("answer_source"))
+                            .string_len(16)
+                            .null(),
+                    )
                     .to_owned(),
             )
             .await?;

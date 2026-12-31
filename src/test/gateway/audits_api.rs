@@ -5,25 +5,21 @@
 
 use std::sync::Arc;
 
+use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use axum::Router;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tower::ServiceExt;
 
-use crate::gateway::{build_router, AppState};
-use crate::shared::audit_domain::{
-    self, DimensionAudit, DimensionStatus, GapDraft, GateStatus,
-};
+use crate::gateway::{AppState, build_router};
+use crate::shared::audit_domain::{self, DimensionAudit, DimensionStatus, GapDraft, GateStatus};
 use crate::shared::baseline_domain;
 use crate::shared::models::base::{next_id, now_millis};
 use crate::shared::models::project::ActiveModel as ProjActive;
-use crate::shared::models::requirement::{
-    ActiveModel as ReqActive, RequirementStatus,
-};
+use crate::shared::models::requirement::{ActiveModel as ReqActive, RequirementStatus};
 use crate::shared::queue::JobQueue;
-use crate::test::common::{connect_test_db, MockQueue};
+use crate::test::common::{MockQueue, connect_test_db};
 
 fn app(db: sea_orm::DatabaseConnection) -> Router {
     build_router(AppState {
@@ -102,7 +98,12 @@ fn seven_closed_with_gap(evidence: Vec<i64>, gap: Option<(&str, &str)>) -> Vec<D
 async fn get(router: &Router, uri: &str) -> (StatusCode, Value) {
     let resp = router
         .clone()
-        .oneshot(Request::builder().uri(uri).body(Body::empty()).expect("请求"))
+        .oneshot(
+            Request::builder()
+                .uri(uri)
+                .body(Body::empty())
+                .expect("请求"),
+        )
         .await
         .expect("响应");
     let status = resp.status();
@@ -142,7 +143,9 @@ async fn post_close(
 /// 三接口正常路径：列表含 replaced 历史且倒序；详情带维度中文名映射与缺口行数据
 #[tokio::test]
 async fn audits_list_and_detail_shape() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     seed_project(&db, project_id).await;
     let baseline_id = baseline_domain::ensure_initial_baseline(&*db, project_id)
@@ -208,7 +211,10 @@ async fn audits_list_and_detail_shape() {
     let gaps = identity["gaps"].as_array().expect("缺口数组");
     assert_eq!(gaps.len(), 1);
     assert_eq!(gaps[0]["description"], "缺账号体系");
-    assert_eq!(gaps[0]["status"], "closed", "缺口行生命周期数据（审计 2 已闭合）");
+    assert_eq!(
+        gaps[0]["status"], "closed",
+        "缺口行生命周期数据（审计 2 已闭合）"
+    );
     assert_eq!(gaps[0]["closeNote"], "后续审计闭合");
 
     // 详情跨项目不可见 → 404
@@ -221,7 +227,9 @@ async fn audits_list_and_detail_shape() {
 /// 窗口②驳回闭合：note 必填非空 / 跨项目 404 / close 成功 / 幂等不覆写依据 / gate 联动转 AllClosed
 #[tokio::test]
 async fn gap_close_requires_note_and_unblocks_gate() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     seed_project(&db, project_id).await;
     let baseline_id = baseline_domain::ensure_initial_baseline(&*db, project_id)
@@ -269,10 +277,16 @@ async fn gap_close_requires_note_and_unblocks_gate() {
     // 幂等：重复 close → 200 且不覆写既有依据
     let (status, body) = post_close(&router, project_id, gap.id, "第二次提交").await;
     assert_eq!(status, StatusCode::OK, "幂等 200：{body}");
-    assert_eq!(body["closeNote"], "本期不做，已与客户确认", "不覆写依据原文");
+    assert_eq!(
+        body["closeNote"], "本期不做，已与客户确认",
+        "不覆写依据原文"
+    );
 
     // gate 联动：缺口闭合后 gate_status 转 AllClosed（下次定稿判定生效）
-    match audit_domain::gate_status(&*db, project_id, baseline_id).await.expect("gate") {
+    match audit_domain::gate_status(&*db, project_id, baseline_id)
+        .await
+        .expect("gate")
+    {
         GateStatus::AllClosed { .. } => {}
         other => panic!("close 后应 AllClosed: {other:?}"),
     }

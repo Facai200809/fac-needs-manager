@@ -3,7 +3,9 @@
 use sea_orm::entity::prelude::*;
 
 /// 需求状态（TEXT 列存储；流转只经 `crate::shared::state::transition`，ADR-004 修订三态）
-#[derive(Debug, Clone, PartialEq, Eq, EnumIter, DeriveActiveEnum, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, PartialEq, Eq, EnumIter, DeriveActiveEnum, serde::Serialize, serde::Deserialize,
+)]
 #[sea_orm(rs_type = "String", db_type = "String(StringLen::None)")]
 #[serde(rename_all = "snake_case")]
 pub enum RequirementStatus {

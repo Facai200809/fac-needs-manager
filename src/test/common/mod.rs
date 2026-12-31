@@ -36,7 +36,8 @@ pub async fn connect_test_db() -> Option<TestDb> {
         eprintln!("跳过 DB 测试：未设置 FDE_TEST_DATABASE_URL");
         return None;
     };
-    let db = match Database::connect(&crate::shared::config::pg_url_without_stmt_cache(&url)).await {
+    let db = match Database::connect(&crate::shared::config::pg_url_without_stmt_cache(&url)).await
+    {
         Ok(db) => db,
         Err(e) => {
             eprintln!("跳过 DB 测试：连接失败 {e}");
@@ -195,9 +196,7 @@ impl Default for MockQueue {
 #[async_trait::async_trait]
 impl JobQueue for MockQueue {
     async fn enqueue(&self, job: NewJob) -> anyhow::Result<JobModel> {
-        let id = self
-            .seq
-            .fetch_add(1, Ordering::SeqCst);
+        let id = self.seq.fetch_add(1, Ordering::SeqCst);
         let now = now_millis();
         let model = JobModel {
             id,
@@ -226,7 +225,7 @@ impl JobQueue for MockQueue {
         Ok(None)
     }
 
-    async fn complete(&self, job_id: i64) -> anyhow::Result<()> {
+    async fn complete(&self, job_id: i64, _claimed_at: Option<i64>) -> anyhow::Result<()> {
         self.completed
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -238,7 +237,12 @@ impl JobQueue for MockQueue {
         Ok(())
     }
 
-    async fn fail(&self, job_id: i64, reason: &str) -> anyhow::Result<()> {
+    async fn fail(
+        &self,
+        job_id: i64,
+        _claimed_at: Option<i64>,
+        reason: &str,
+    ) -> anyhow::Result<()> {
         self.failed
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -255,9 +259,7 @@ impl JobQueue for MockQueue {
         let mut jobs = self.jobs.lock().unwrap_or_else(|e| e.into_inner());
         let mut count = 0u64;
         for job in jobs.iter_mut() {
-            if job.status == JobStatus::Claimed
-                && job.claimed_at.is_some_and(|t| t < cutoff)
-            {
+            if job.status == JobStatus::Claimed && job.claimed_at.is_some_and(|t| t < cutoff) {
                 job.status = JobStatus::Pending;
                 job.claimed_at = None;
                 count += 1;
@@ -383,6 +385,7 @@ pub fn test_cfg(workspace_root: std::path::PathBuf) -> Arc<crate::shared::config
         snowflake: (0, 1),
         agent_max_turns: 24,
         agent_interview_max_turns: 6,
+        agent_max_cost_cny: 5.0,
         gateway_api_token: None,
         llm: LlmConfig {
             default_provider: Some("mock".to_string()),
@@ -410,8 +413,8 @@ pub async fn test_resolver(
     db: &sea_orm::DatabaseConnection,
     mock: Arc<dyn crate::agent::provider::LlmProvider>,
 ) -> Arc<crate::agent::provider::LlmResolver> {
-    use sea_orm::{ActiveModelTrait, Set};
     use crate::shared::models::{base::next_id, base::now_millis, llm_model, llm_provider};
+    use sea_orm::{ActiveModelTrait, Set};
 
     // 种入 mock provider/model 行（默认解析用；构建被 override 短路，不会真实调网络）
     let now = now_millis();
@@ -442,7 +445,5 @@ pub async fn test_resolver(
     .await
     .expect("种 mock model");
 
-    Arc::new(
-        crate::agent::provider::LlmResolver::new(db).with_override("mock", "mock", mock),
-    )
+    Arc::new(crate::agent::provider::LlmResolver::new(db).with_override("mock", "mock", mock))
 }

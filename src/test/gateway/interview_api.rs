@@ -5,31 +5,30 @@
 
 use std::sync::Arc;
 
+use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use axum::Router;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, Set};
 use serde_json::json;
 use tower::ServiceExt;
 
-use crate::gateway::{build_router, AppState};
-use crate::shared::interview_domain::{QuestionCard, QuestionCardStatus, QUESTION_CARD_KIND};
+use crate::gateway::{AppState, build_router};
+use crate::shared::interview_domain::{QUESTION_CARD_KIND, QuestionCard, QuestionCardStatus};
 use crate::shared::models::base::{next_id, now_millis};
 use crate::shared::models::chat_message::{
     ActiveModel as MsgActive, Column as MsgColumn, Entity as MsgEntity, MessageRole,
 };
 use crate::shared::models::meeting_fragment::{Column as FragmentColumn, Entity as FragmentEntity};
-use crate::shared::models::project::{ActiveModel as ProjActive};
+use crate::shared::models::project::ActiveModel as ProjActive;
 use crate::shared::models::recording_chunk::{Column as ChunkColumn, Entity as ChunkEntity};
-use crate::test::common::{connect_test_db, MockQueue};
+use crate::test::common::{MockQueue, connect_test_db};
 
 const TOKEN: &str = "test-mobile-token";
 
 fn app(db: sea_orm::DatabaseConnection, token: Option<&str>) -> Router {
-    let base = crate::test::common::test_cfg(std::env::temp_dir().join(format!(
-        "fde-interview-{}",
-        std::process::id()
-    )));
+    let base = crate::test::common::test_cfg(
+        std::env::temp_dir().join(format!("fde-interview-{}", std::process::id())),
+    );
     let mut cfg = (*base).clone();
     cfg.gateway_api_token = token.map(str::to_string);
     build_router(AppState {
@@ -59,7 +58,11 @@ async fn seed_project(db: &sea_orm::DatabaseConnection, mode: &str) -> i64 {
     id
 }
 
-async fn post_json(router: &Router, uri: &str, body: serde_json::Value) -> axum::response::Response {
+async fn post_json(
+    router: &Router,
+    uri: &str,
+    body: serde_json::Value,
+) -> axum::response::Response {
     router
         .clone()
         .oneshot(
@@ -93,24 +96,36 @@ async fn post_bytes(router: &Router, uri: &str, body: Vec<u8>) -> axum::response
 /// 上报成功：片段落库（时间轴 + segments 原文）、用户消息直通落库、入队 Start 带 fragmentId
 #[tokio::test]
 async fn report_stores_fragment_and_enqueues_start() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let queue = Arc::new(MockQueue::new());
     let project_id = seed_project(&db, "interview").await;
-    let base = crate::test::common::test_cfg(std::env::temp_dir().join(format!(
-        "fde-interview-ok-{}",
-        std::process::id()
-    )));
+    let base = crate::test::common::test_cfg(
+        std::env::temp_dir().join(format!("fde-interview-ok-{}", std::process::id())),
+    );
     let mut cfg = (*base).clone();
     cfg.gateway_api_token = Some(TOKEN.to_string());
-    let router = build_router(AppState { db: db.clone(), queue: queue.clone(), cfg: Arc::new(cfg) });
+    let router = build_router(AppState {
+        db: db.clone(),
+        queue: queue.clone(),
+        cfg: Arc::new(cfg),
+    });
 
     let body = json!({"segments": [
         {"speaker": "用户A", "startSec": 0, "endSec": 15, "text": "这个系统的月产量数据是由谁统计的呢？"},
         {"speaker": "用户B", "startSec": 16, "endSec": 40, "text": "生产部每天记录，月底汇总"}
     ]});
-    let resp = post_json(&router, &format!("/api/mobile/projects/{project_id}/interview/report"), body).await;
+    let resp = post_json(
+        &router,
+        &format!("/api/mobile/projects/{project_id}/interview/report"),
+        body,
+    )
+    .await;
     assert_eq!(resp.status(), StatusCode::ACCEPTED);
-    let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX).await.expect("体");
+    let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+        .await
+        .expect("体");
     let ack: serde_json::Value = serde_json::from_slice(&bytes).expect("ack");
     assert_eq!(ack["seq"], 1);
     let fragment_id = ack["fragmentId"].as_i64().expect("fragmentId");
@@ -123,7 +138,10 @@ async fn report_stores_fragment_and_enqueues_start() {
         .expect("片段存在");
     assert_eq!(frag.start_sec, Some(0));
     assert_eq!(frag.end_sec, Some(40));
-    assert!(frag.content.contains("月产量数据"), "content 为分段文本拼接");
+    assert!(
+        frag.content.contains("月产量数据"),
+        "content 为分段文本拼接"
+    );
     assert!(frag.segments.is_some(), "segments 原始 JSON 保留");
 
     // 用户消息直通落库（渲染模板 + [fragment:id] 标注）
@@ -134,9 +152,17 @@ async fn report_stores_fragment_and_enqueues_start() {
         .await
         .expect("查消息")
         .expect("用户消息存在");
-    let text = msg.content.get(0).and_then(|b| b.get("text")).and_then(|t| t.as_str()).unwrap_or_default();
+    let text = msg
+        .content
+        .get(0)
+        .and_then(|b| b.get("text"))
+        .and_then(|t| t.as_str())
+        .unwrap_or_default();
     assert!(text.starts_with("【访谈片段 seq=1】"), "渲染模板前缀");
-    assert!(text.contains(&format!("[fragment:{fragment_id}]")), "溯源标注");
+    assert!(
+        text.contains(&format!("[fragment:{fragment_id}]")),
+        "溯源标注"
+    );
 
     // 入队 Start（非 Summarize）：payload 带 fragmentId，interview 直通
     let jobs = queue.claim_all_for_test();
@@ -148,7 +174,9 @@ async fn report_stores_fragment_and_enqueues_start() {
 /// 上报校验链：空 segments / 时间轴非法 / 超时长 → 400；非 interview 模式 → 400
 #[tokio::test]
 async fn report_rejects_invalid_input() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = seed_project(&db, "interview").await;
     let router = app(db.clone(), Some(TOKEN));
     let url = format!("/api/mobile/projects/{project_id}/interview/report");
@@ -156,14 +184,24 @@ async fn report_rejects_invalid_input() {
     let resp = post_json(&router, &url, json!({"segments": []})).await;
     assert_eq!(resp.status(), StatusCode::BAD_REQUEST, "空 segments");
 
-    let resp = post_json(&router, &url, json!({"segments": [
-        {"speaker": "A", "startSec": 20, "endSec": 10, "text": "倒挂"}
-    ]})).await;
+    let resp = post_json(
+        &router,
+        &url,
+        json!({"segments": [
+            {"speaker": "A", "startSec": 20, "endSec": 10, "text": "倒挂"}
+        ]}),
+    )
+    .await;
     assert_eq!(resp.status(), StatusCode::BAD_REQUEST, "start >= end");
 
-    let resp = post_json(&router, &url, json!({"segments": [
-        {"speaker": "A", "startSec": 0, "endSec": 181, "text": "超时长"}
-    ]})).await;
+    let resp = post_json(
+        &router,
+        &url,
+        json!({"segments": [
+            {"speaker": "A", "startSec": 0, "endSec": 181, "text": "超时长"}
+        ]}),
+    )
+    .await;
     assert_eq!(resp.status(), StatusCode::BAD_REQUEST, "单段 >180 秒");
 
     let count = FragmentEntity::find()
@@ -175,33 +213,50 @@ async fn report_rejects_invalid_input() {
 
     // questionnaire 项目打访谈端点 → 400 提示走 meeting/transcript
     let q_project = seed_project(&db, "questionnaire").await;
-    let resp = post_json(&router, &format!("/api/mobile/projects/{q_project}/interview/report"),
-        json!({"segments": [{"speaker": "A", "startSec": 0, "endSec": 10, "text": "片段"}]})).await;
+    let resp = post_json(
+        &router,
+        &format!("/api/mobile/projects/{q_project}/interview/report"),
+        json!({"segments": [{"speaker": "A", "startSec": 0, "endSec": 10, "text": "片段"}]}),
+    )
+    .await;
     assert_eq!(resp.status(), StatusCode::BAD_REQUEST, "mode 不匹配");
 }
 
 /// 不存在的项目 → 404
 #[tokio::test]
 async fn report_rejects_missing_project() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let router = app(db.clone(), Some(TOKEN));
-    let resp = post_json(&router, &format!("/api/mobile/projects/{}/interview/report", next_id()),
-        json!({"segments": [{"speaker": "A", "startSec": 0, "endSec": 10, "text": "片段"}]})).await;
+    let resp = post_json(
+        &router,
+        &format!("/api/mobile/projects/{}/interview/report", next_id()),
+        json!({"segments": [{"speaker": "A", "startSec": 0, "endSec": 10, "text": "片段"}]}),
+    )
+    .await;
     assert_eq!(resp.status(), StatusCode::NOT_FOUND);
 }
 
 /// 录音 chunk：落盘 + manifest 行；同 seq 重传覆盖（幂等不报错）
 #[tokio::test]
 async fn recording_upload_is_idempotent_per_seq() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = seed_project(&db, "interview").await;
     let router = app(db.clone(), Some(TOKEN));
-    let url = format!("/api/mobile/projects/{project_id}/interview/recording?seq=1&startSec=0&endSec=60");
+    let url =
+        format!("/api/mobile/projects/{project_id}/interview/recording?seq=1&startSec=0&endSec=60");
 
     let resp = post_bytes(&router, &url, vec![0u8; 128]).await;
     assert_eq!(resp.status(), StatusCode::ACCEPTED, "首传 202");
     let resp = post_bytes(&router, &url, vec![9u8; 64]).await;
-    assert_eq!(resp.status(), StatusCode::ACCEPTED, "同 seq 重传覆盖，幂等 202");
+    assert_eq!(
+        resp.status(),
+        StatusCode::ACCEPTED,
+        "同 seq 重传覆盖，幂等 202"
+    );
 
     let rows = ChunkEntity::find()
         .filter(ChunkColumn::ProjectId.eq(project_id))
@@ -214,10 +269,13 @@ async fn recording_upload_is_idempotent_per_seq() {
     assert_eq!(rows[0].end_sec, 60);
 
     // 校验链：时长超限 400 / 尺寸超限 413 / seq 非法 400
-    let bad = format!("/api/mobile/projects/{project_id}/interview/recording?seq=2&startSec=0&endSec=121");
+    let bad = format!(
+        "/api/mobile/projects/{project_id}/interview/recording?seq=2&startSec=0&endSec=121"
+    );
     let resp = post_bytes(&router, &bad, vec![0u8; 8]).await;
     assert_eq!(resp.status(), StatusCode::BAD_REQUEST, "chunk >120 秒");
-    let big = format!("/api/mobile/projects/{project_id}/interview/recording?seq=2&startSec=0&endSec=60");
+    let big =
+        format!("/api/mobile/projects/{project_id}/interview/recording?seq=2&startSec=0&endSec=60");
     let resp = post_bytes(&router, &big, vec![0u8; 8 * 1024 * 1024 + 1]).await;
     assert_eq!(resp.status(), StatusCode::PAYLOAD_TOO_LARGE, "chunk >8MB");
 }
@@ -229,7 +287,9 @@ async fn question_cards_history_pagination() {
     use crate::shared::models::interview_question_card::ActiveModel as CardActive;
     use crate::shared::models::interview_question_card::CardStatus as RowStatus;
 
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = seed_project(&db, "interview").await;
     // 落三张题卡（消息 + 状态行）
     for (i, status) in ["ask", "listen", "ask"].iter().enumerate() {
@@ -315,7 +375,9 @@ async fn question_cards_history_pagination() {
         .await
         .expect("响应");
     assert_eq!(resp.status(), StatusCode::OK);
-    let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX).await.expect("体");
+    let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+        .await
+        .expect("体");
     let cards: serde_json::Value = serde_json::from_slice(&bytes).expect("JSON 数组");
     let arr = cards.as_array().expect("数组");
     assert_eq!(arr.len(), 4, "三张卡 + 孤儿卡全在历史");
@@ -346,8 +408,18 @@ async fn question_cards_history_pagination() {
         )
         .await
         .expect("响应");
-    let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX).await.expect("体");
+    let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+        .await
+        .expect("体");
     let older: serde_json::Value = serde_json::from_slice(&bytes).expect("JSON 数组");
-    let older_ids: Vec<i64> = older.as_array().expect("数组").iter().filter_map(|c| c["cardId"].as_i64()).collect();
-    assert!(older_ids.iter().all(|id| *id < cursor), "after 游标语义（cardId 严格小于）");
+    let older_ids: Vec<i64> = older
+        .as_array()
+        .expect("数组")
+        .iter()
+        .filter_map(|c| c["cardId"].as_i64())
+        .collect();
+    assert!(
+        older_ids.iter().all(|id| *id < cursor),
+        "after 游标语义（cardId 严格小于）"
+    );
 }

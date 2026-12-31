@@ -4,15 +4,17 @@
 //! （JobKind::Summarize）与既有 run 串行体系。片段序号 seq 项目内单调
 //! （ingest 时取 max+1），安卓端与排障都按序号对账。
 
+use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::Json;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, QueryOrder, Set};
 
 use crate::gateway::AppState;
 use crate::shared::models::agent_run_job::JobKind;
 use crate::shared::models::base::{next_id, now_millis};
-use crate::shared::models::meeting_fragment::{ActiveModel as FragmentActive, Column as FragmentColumn, Entity as FragmentEntity};
+use crate::shared::models::meeting_fragment::{
+    ActiveModel as FragmentActive, Column as FragmentColumn, Entity as FragmentEntity,
+};
 use crate::shared::models::project;
 use crate::shared::queue::NewJob;
 use crate::shared::schema::api::{MeetingTranscriptAck, MeetingTranscriptIn};
@@ -32,7 +34,12 @@ pub(crate) async fn next_fragment_seq(
         .order_by_desc(FragmentColumn::Seq)
         .one(db)
         .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("服务内部错误: {e}")))?
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("服务内部错误: {e}"),
+            )
+        })?
         .map(|f| f.seq)
         .unwrap_or(0)
         + 1)
@@ -60,7 +67,12 @@ pub async fn ingest_transcript(
     project::Entity::find_by_id(project_id)
         .one(&state.db)
         .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("服务内部错误: {e}")))?
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("服务内部错误: {e}"),
+            )
+        })?
         .ok_or_else(|| (StatusCode::NOT_FOUND, format!("项目 {project_id} 不存在")))?;
     // 3. seq = 项目内 max+1（共用助手）
     let seq = next_fragment_seq(&state.db, project_id).await?;
@@ -79,7 +91,12 @@ pub async fn ingest_transcript(
     }
     .insert(&state.db)
     .await
-    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("服务内部错误: {e}")))?;
+    .map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("服务内部错误: {e}"),
+        )
+    })?;
     // 5. 入队 Summarize（LLM 慢 IO 必须进 worker 队列与既有 run 串行体系）
     let job = state
         .queue
@@ -89,9 +106,20 @@ pub async fn ingest_transcript(
             payload: Some(serde_json::json!({ "fragmentId": fragment_id })),
         })
         .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("服务内部错误: {e}")))?;
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("服务内部错误: {e}"),
+            )
+        })?;
 
-    tracing::info!(project_id, fragment_id, job_id = job.id, seq, "会议片段已上行并入队总结");
+    tracing::info!(
+        project_id,
+        fragment_id,
+        job_id = job.id,
+        seq,
+        "会议片段已上行并入队总结"
+    );
     Ok((
         StatusCode::ACCEPTED,
         Json(MeetingTranscriptAck {

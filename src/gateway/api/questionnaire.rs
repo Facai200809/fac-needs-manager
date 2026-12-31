@@ -2,18 +2,18 @@
 //!
 //! 读侧不校验轮次状态合法性；写侧（worker 出卷 / 本文件 submit）才是状态机入口。
 
+use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::Json;
+use sea_orm::sea_query::Expr;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder, Set,
 };
-use sea_orm::sea_query::Expr;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::HashMap;
 
-use crate::gateway::api::chat::build_decisions;
 use crate::gateway::AppState;
+use crate::gateway::api::chat::build_decisions;
 use crate::shared::events::notify_questionnaire_round;
 use crate::shared::models::agent_run;
 use crate::shared::models::agent_run_job::JobKind;
@@ -28,8 +28,7 @@ use crate::shared::models::questionnaire_round::{
     RoundStatus,
 };
 use crate::shared::questionnaire_domain::{
-    close_items, round_belonging_to, round_progress_of, AnswerSource, CloseItemsError,
-    ItemClosure,
+    AnswerSource, CloseItemsError, ItemClosure, close_items, round_belonging_to, round_progress_of,
 };
 use crate::shared::queue::NewJob;
 use crate::shared::schema::api::{
@@ -152,7 +151,10 @@ pub async fn submit_answers(
     let mut seen_keys: std::collections::HashSet<&str> = std::collections::HashSet::new();
     for a in &input.answers {
         if !seen_keys.insert(a.question_key.as_str()) {
-            return Err((StatusCode::BAD_REQUEST, format!("答案重复：{}", a.question_key)));
+            return Err((
+                StatusCode::BAD_REQUEST,
+                format!("答案重复：{}", a.question_key),
+            ));
         }
     }
     let item_keys: std::collections::HashSet<&str> =
@@ -165,7 +167,10 @@ pub async fn submit_answers(
         .map(|k| k.to_string())
         .collect();
     if !extra.is_empty() {
-        return Err((StatusCode::BAD_REQUEST, format!("答案包含不存在的条目：{:?}", extra)));
+        return Err((
+            StatusCode::BAD_REQUEST,
+            format!("答案包含不存在的条目：{:?}", extra),
+        ));
     }
     if let Some(a) = input
         .answers
@@ -240,10 +245,22 @@ pub async fn submit_answers(
     // 8. roundClosed == false：仅 NOTIFY（进度刷新），不入队、不动 run
     let (answered, total) = round_progress_of(&outcome.items);
     if !outcome.round_closed {
-        notify_questionnaire_round(&state.db, project_id, round.id, "collecting", answered, total)
-            .await
-            .map_err(internal_error)?;
-        tracing::info!(project_id, round_id = round.id, closed = outcome.closed_count, "答卷部分提交（轮次未收口）");
+        notify_questionnaire_round(
+            &state.db,
+            project_id,
+            round.id,
+            "collecting",
+            answered,
+            total,
+        )
+        .await
+        .map_err(internal_error)?;
+        tracing::info!(
+            project_id,
+            round_id = round.id,
+            closed = outcome.closed_count,
+            "答卷部分提交（轮次未收口）"
+        );
         return Ok((
             StatusCode::ACCEPTED,
             Json(SubmitAck {
@@ -276,7 +293,9 @@ pub async fn submit_answers(
             let d = build_decisions(run.state.as_ref(), &pairs, Some(round.id))
                 .map_err(internal_error)?;
             if d.is_empty() {
-                compensate(&state.db, round.id, &closures).await.map_err(internal_error)?;
+                compensate(&state.db, round.id, &closures)
+                    .await
+                    .map_err(internal_error)?;
                 return Err((StatusCode::BAD_REQUEST, "无法定位挂起调用".to_string()));
             }
             Some(d)
@@ -348,14 +367,26 @@ pub async fn submit_answers(
             // 入队失败补偿：round 回退 collecting + 本批闭合条目回退 unanswered
             //（先前批次的闭合保持，前端可重新提交本批）→ 500
             tracing::warn!(round_id = round.id, error = %e, "联动入队失败，回退轮次状态");
-            compensate(&state.db, round.id, &closures).await.map_err(internal_error)?;
-            return Err((StatusCode::INTERNAL_SERVER_ERROR, format!("入队失败，请重试: {e}")));
+            compensate(&state.db, round.id, &closures)
+                .await
+                .map_err(internal_error)?;
+            return Err((
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("入队失败，请重试: {e}"),
+            ));
         }
     };
 
-    notify_questionnaire_round(&state.db, project_id, round.id, "submitted", answered, total)
-        .await
-        .map_err(internal_error)?;
+    notify_questionnaire_round(
+        &state.db,
+        project_id,
+        round.id,
+        "submitted",
+        answered,
+        total,
+    )
+    .await
+    .map_err(internal_error)?;
 
     tracing::info!(project_id, round_id = round.id, job_id = job.id, kind = ?job_kind, "答卷已提交并拉起对话联动");
 
@@ -409,8 +440,14 @@ async fn compensate(
         .col_expr(ItemColumn::Status, Expr::value("unanswered"))
         .col_expr(ItemColumn::Answer, Expr::value(Option::<String>::None))
         .col_expr(ItemColumn::AnswerText, Expr::value(Option::<String>::None))
-        .col_expr(ItemColumn::DisplayAnswer, Expr::value(Option::<String>::None))
-        .col_expr(ItemColumn::AnswerSource, Expr::value(Option::<String>::None))
+        .col_expr(
+            ItemColumn::DisplayAnswer,
+            Expr::value(Option::<String>::None),
+        )
+        .col_expr(
+            ItemColumn::AnswerSource,
+            Expr::value(Option::<String>::None),
+        )
         .col_expr(ItemColumn::AnsweredAt, Expr::value(Option::<i64>::None))
         .filter(ItemColumn::RoundId.eq(round_id))
         .filter(ItemColumn::QuestionKey.is_in(keys))
@@ -580,5 +617,8 @@ async fn ensure_project(state: &AppState, project_id: i64) -> Result<(), (Status
 }
 
 fn internal_error(e: impl std::fmt::Display) -> (StatusCode, String) {
-    (StatusCode::INTERNAL_SERVER_ERROR, format!("服务内部错误: {e}"))
+    (
+        StatusCode::INTERNAL_SERVER_ERROR,
+        format!("服务内部错误: {e}"),
+    )
 }

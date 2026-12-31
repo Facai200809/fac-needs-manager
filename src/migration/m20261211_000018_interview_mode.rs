@@ -68,13 +68,26 @@ impl MigrationTrait for Migration {
                 Table::create()
                     .table(Alias::new("recording_chunks"))
                     .if_not_exists()
-                    .col(ColumnDef::new(Alias::new("id")).big_integer().not_null().primary_key())
-                    .col(ColumnDef::new(Alias::new("project_id")).big_integer().not_null())
+                    .col(
+                        ColumnDef::new(Alias::new("id"))
+                            .big_integer()
+                            .not_null()
+                            .primary_key(),
+                    )
+                    .col(
+                        ColumnDef::new(Alias::new("project_id"))
+                            .big_integer()
+                            .not_null(),
+                    )
                     .col(ColumnDef::new(Alias::new("seq")).integer().not_null())
                     .col(ColumnDef::new(Alias::new("start_sec")).integer().not_null())
                     .col(ColumnDef::new(Alias::new("end_sec")).integer().not_null())
                     .col(ColumnDef::new(Alias::new("file_path")).text().not_null())
-                    .col(ColumnDef::new(Alias::new("created_at")).big_integer().not_null())
+                    .col(
+                        ColumnDef::new(Alias::new("created_at"))
+                            .big_integer()
+                            .not_null(),
+                    )
                     .to_owned(),
             )
             .await?;

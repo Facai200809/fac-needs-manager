@@ -20,17 +20,46 @@ impl MigrationTrait for Migration {
                 Table::create()
                     .table(Alias::new("artifacts"))
                     .if_not_exists()
-                    .col(ColumnDef::new(Alias::new("id")).big_integer().not_null().primary_key())
-                    .col(ColumnDef::new(Alias::new("project_id")).big_integer().not_null())
-                    .col(ColumnDef::new(Alias::new("baseline_id")).big_integer().not_null())
+                    .col(
+                        ColumnDef::new(Alias::new("id"))
+                            .big_integer()
+                            .not_null()
+                            .primary_key(),
+                    )
+                    .col(
+                        ColumnDef::new(Alias::new("project_id"))
+                            .big_integer()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(Alias::new("baseline_id"))
+                            .big_integer()
+                            .not_null(),
+                    )
                     // 枚举 snake_case（srs / prd / user_story / use_case_set / acceptance）
-                    .col(ColumnDef::new(Alias::new("artifact_type")).text().not_null())
+                    .col(
+                        ColumnDef::new(Alias::new("artifact_type"))
+                            .text()
+                            .not_null(),
+                    )
                     // workspace 内相对路径（artifacts/… 起），机器真源
-                    .col(ColumnDef::new(Alias::new("relative_path")).text().not_null())
+                    .col(
+                        ColumnDef::new(Alias::new("relative_path"))
+                            .text()
+                            .not_null(),
+                    )
                     // 人读展示名（如 需求规格说明书），预览卡片标题用它
                     .col(ColumnDef::new(Alias::new("file_name")).text().not_null())
-                    .col(ColumnDef::new(Alias::new("created_at")).big_integer().not_null())
-                    .col(ColumnDef::new(Alias::new("updated_at")).big_integer().not_null())
+                    .col(
+                        ColumnDef::new(Alias::new("created_at"))
+                            .big_integer()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(Alias::new("updated_at"))
+                            .big_integer()
+                            .not_null(),
+                    )
                     .to_owned(),
             )
             .await?;

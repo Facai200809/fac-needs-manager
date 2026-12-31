@@ -21,7 +21,9 @@ async fn csv_parses_rows() {
         .await
         .expect("写 csv");
 
-    let doc = parse_file(&ws, "uploads/a.csv").await.expect("csv 应解析成功");
+    let doc = parse_file(&ws, "uploads/a.csv")
+        .await
+        .expect("csv 应解析成功");
     assert!(doc.text.contains("苹果"), "文本应含表体: {}", doc.text);
     assert!(doc.text.contains("5"), "文本应含数值行: {}", doc.text);
     assert_eq!(doc.meta["format"], "csv");
@@ -38,8 +40,8 @@ async fn docx_parses_text() {
     let mut buf = std::io::Cursor::new(Vec::new());
     {
         let mut writer = zip::ZipWriter::new(&mut buf);
-        let opts =
-            zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+        let opts = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored);
         writer
             .start_file("word/document.xml", opts)
             .expect("start_file");
@@ -54,9 +56,19 @@ async fn docx_parses_text() {
         .await
         .expect("写 docx");
 
-    let doc = parse_file(&ws, "uploads/b.docx").await.expect("docx 应解析成功");
-    assert!(doc.text.contains("需求清单"), "应提取 w:t 文本: {}", doc.text);
-    assert!(doc.text.contains("库存管理"), "应提取第二段文本: {}", doc.text);
+    let doc = parse_file(&ws, "uploads/b.docx")
+        .await
+        .expect("docx 应解析成功");
+    assert!(
+        doc.text.contains("需求清单"),
+        "应提取 w:t 文本: {}",
+        doc.text
+    );
+    assert!(
+        doc.text.contains("库存管理"),
+        "应提取第二段文本: {}",
+        doc.text
+    );
 
     std::fs::remove_dir_all(&root).ok();
 }
@@ -71,8 +83,12 @@ async fn xlsx_parses_when_fixture_present() {
     let (root, ws) = temp_ws("xlsx");
     ws.prepare().await.expect("prepare");
     let bytes = std::fs::read(&fx).expect("读 fixture");
-    ws.write("uploads/sample.xlsx", &bytes).await.expect("写 xlsx");
-    let doc = parse_file(&ws, "uploads/sample.xlsx").await.expect("xlsx 应解析成功");
+    ws.write("uploads/sample.xlsx", &bytes)
+        .await
+        .expect("写 xlsx");
+    let doc = parse_file(&ws, "uploads/sample.xlsx")
+        .await
+        .expect("xlsx 应解析成功");
     assert!(!doc.text.trim().is_empty(), "xlsx 文本不应为空");
     std::fs::remove_dir_all(&root).ok();
 }
@@ -86,8 +102,12 @@ async fn pdf_parses_when_fixture_present() {
     let (root, ws) = temp_ws("pdf");
     ws.prepare().await.expect("prepare");
     let bytes = std::fs::read(&fx).expect("读 fixture");
-    ws.write("uploads/sample.pdf", &bytes).await.expect("写 pdf");
-    let doc = parse_file(&ws, "uploads/sample.pdf").await.expect("pdf 应解析成功");
+    ws.write("uploads/sample.pdf", &bytes)
+        .await
+        .expect("写 pdf");
+    let doc = parse_file(&ws, "uploads/sample.pdf")
+        .await
+        .expect("pdf 应解析成功");
     assert!(!doc.text.trim().is_empty(), "pdf 文本不应为空");
     std::fs::remove_dir_all(&root).ok();
 }

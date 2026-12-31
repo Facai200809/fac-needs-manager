@@ -5,7 +5,9 @@
 use sea_orm::entity::prelude::*;
 
 /// 轮次状态（TEXT 列 snake_case）
-#[derive(Debug, Clone, PartialEq, Eq, EnumIter, DeriveActiveEnum, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, PartialEq, Eq, EnumIter, DeriveActiveEnum, serde::Serialize, serde::Deserialize,
+)]
 #[sea_orm(rs_type = "String", db_type = "String(StringLen::None)")]
 #[serde(rename_all = "snake_case")]
 pub enum RoundStatus {
@@ -37,7 +39,9 @@ impl RoundStatus {
 
 /// 轮次用途（TEXT 列 snake_case）：定稿确认卷是 ask_user 的语义标签（ADR-011），
 /// submit 侧按轮次 purpose 识别定稿卷并触发 seal，不解析答卷文本
-#[derive(Debug, Clone, PartialEq, Eq, EnumIter, DeriveActiveEnum, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, PartialEq, Eq, EnumIter, DeriveActiveEnum, serde::Serialize, serde::Deserialize,
+)]
 #[sea_orm(rs_type = "String", db_type = "String(StringLen::None)")]
 #[serde(rename_all = "snake_case")]
 pub enum RoundPurpose {

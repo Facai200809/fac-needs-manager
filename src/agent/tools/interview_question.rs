@@ -10,13 +10,13 @@
 
 use async_trait::async_trait;
 use sea_orm::{ActiveModelTrait, Set};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::agent::auditor::{self, AuditOutcome};
 use crate::shared::audit_domain::{self, GateStatus};
 
 use crate::shared::interview_domain::{
-    card_row_new_values, QuestionCard, QuestionCardStatus, QUESTION_CARD_KIND,
+    QUESTION_CARD_KIND, QuestionCard, QuestionCardStatus, card_row_new_values,
 };
 use crate::shared::models::base::next_id;
 use crate::shared::models::interview_question_card::ActiveModel as CardActive;
@@ -60,7 +60,11 @@ impl Tool for InterviewQuestion {
             "ask" => QuestionCardStatus::Ask,
             "listen" => QuestionCardStatus::Listen,
             "wrap_up" => QuestionCardStatus::WrapUp,
-            other => return ToolResult::error(format!("未知 status: {other}（可选 ask/listen/wrap_up）")),
+            other => {
+                return ToolResult::error(format!(
+                    "未知 status: {other}（可选 ask/listen/wrap_up）"
+                ));
+            }
         };
         let main = args
             .get("main")
@@ -168,8 +172,7 @@ impl Tool for InterviewQuestion {
             Ok(db) => db,
             Err(e) => return ToolResult::error(e),
         };
-        let (row_status, row_main, row_follow_ups, row_created_at) =
-            card_row_new_values(&card);
+        let (row_status, row_main, row_follow_ups, row_created_at) = card_row_new_values(&card);
         let active = CardActive {
             id: Set(next_id()),
             project_id: Set(ctx.project_id),

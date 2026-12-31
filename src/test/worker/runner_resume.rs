@@ -3,18 +3,20 @@
 
 use std::sync::Arc;
 
-use serde_json::json;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
+use serde_json::json;
 
 use crate::shared::models::agent_run::ActiveModel as RunActive;
 use crate::shared::models::base::now_millis;
 use crate::shared::queue::JobQueue;
-use crate::test::common::{connect_test_db, step_text, MockProvider, MockQueue};
-use crate::worker::runner::{run_one, WorkerDeps};
+use crate::test::common::{MockProvider, MockQueue, connect_test_db, step_text};
+use crate::worker::runner::{WorkerDeps, run_one};
 
 #[tokio::test]
 async fn resume_job_consumes_decisions_and_finishes() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let ws_root = std::env::temp_dir().join(format!("fde-runner-resume-{}", std::process::id()));
     let project_id = 995_001;
 

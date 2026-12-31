@@ -5,18 +5,18 @@
 
 use std::sync::Arc;
 
+use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use axum::Router;
 use sea_orm::{ActiveModelTrait, Set};
 use tower::ServiceExt;
 
-use crate::gateway::{build_router, AppState};
+use crate::gateway::{AppState, build_router};
 use crate::shared::models::artifact::{ActiveModel as ArtifactActive, ArtifactType};
 use crate::shared::models::base::{next_id, now_millis};
 use crate::shared::queue::JobQueue;
 use crate::shared::workspace_fs::WorkspaceFs;
-use crate::test::common::{connect_test_db, test_cfg, MockQueue};
+use crate::test::common::{MockQueue, connect_test_db, test_cfg};
 
 fn app(db: sea_orm::DatabaseConnection, ws_root: std::path::PathBuf) -> Router {
     build_router(AppState {
@@ -51,7 +51,9 @@ async fn seed_artifact(db: &sea_orm::DatabaseConnection, ws: &WorkspaceFs, proje
 
 #[tokio::test]
 async fn artifact_list_and_file_stream() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let ws_root = std::env::temp_dir().join(format!("fde-artifacts-api-{project_id}"));
     let ws = WorkspaceFs::open(&ws_root, project_id);
@@ -80,14 +82,19 @@ async fn artifact_list_and_file_stream() {
     assert_eq!(arr[0]["artifactType"], "srs");
     assert_eq!(arr[0]["typeLabel"], "需求规格说明书");
     assert_eq!(arr[0]["fileName"], "需求规格说明书.md");
-    assert_eq!(arr[0]["baselineVersionNo"], 0, "无基线行时兜底 0（测试未种基线）");
+    assert_eq!(
+        arr[0]["baselineVersionNo"], 0,
+        "无基线行时兜底 0（测试未种基线）"
+    );
 
     // 文件流：200 + Content-Type 推断 + inline
     let resp = router
         .clone()
         .oneshot(
             Request::builder()
-                .uri(format!("/api/projects/{project_id}/artifacts/{artifact_id}/file"))
+                .uri(format!(
+                    "/api/projects/{project_id}/artifacts/{artifact_id}/file"
+                ))
                 .body(Body::empty())
                 .expect("请求"),
         )
@@ -109,7 +116,10 @@ async fn artifact_list_and_file_stream() {
     let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
         .await
         .expect("读文件体");
-    assert!(bytes.starts_with("# 需求规格说明书".as_bytes()), "文件内容原样透出");
+    assert!(
+        bytes.starts_with("# 需求规格说明书".as_bytes()),
+        "文件内容原样透出"
+    );
 
     // 不存在 → 404
     let resp = router

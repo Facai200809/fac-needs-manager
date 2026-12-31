@@ -12,11 +12,9 @@ use serde_json::json;
 
 use crate::agent::session::SuspendedCall;
 use crate::agent::tools::{ToolContext, ToolRegistry};
-use crate::shared::audit_domain::{
-    self, DimensionAudit, DimensionStatus, GapDraft,
-};
+use crate::shared::audit_domain::{self, DimensionAudit, DimensionStatus, GapDraft};
 use crate::shared::models::questionnaire_round::RoundPurpose;
-use crate::test::common::{connect_test_db, step_text, MockProvider};
+use crate::test::common::{MockProvider, connect_test_db, step_text};
 use crate::worker::runner::snapshot_from_call;
 
 /// 带活体库的 ctx
@@ -36,7 +34,9 @@ fn ctx_with_db(project_id: i64, db: &sea_orm::DatabaseConnection) -> ToolContext
 /// requirement_write 无 open 基线 → error 结果（引导文案指向 baseline_create）
 #[tokio::test]
 async fn requirement_write_without_open_baseline_is_error_result() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let reg = ToolRegistry::v1();
     let ctx = ctx_with_db(990_001, &db);
 
@@ -58,13 +58,19 @@ async fn requirement_write_without_open_baseline_is_error_result() {
         )
         .await;
     assert!(res.is_error, "无 open 基线应为 error 结果：{}", res.content);
-    assert!(res.content.contains("baseline_create"), "引导文案应指向开周期：{}", res.content);
+    assert!(
+        res.content.contains("baseline_create"),
+        "引导文案应指向开周期：{}",
+        res.content
+    );
 }
 
 /// baseline_create OpenExists → error 结果；成功后 requirement_write 可写 + 变更登记
 #[tokio::test]
 async fn baseline_create_guards_open_exists_then_write_flow() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let reg = ToolRegistry::v1();
     let project_id = 990_002;
     let ctx = ctx_with_db(project_id, &db);
@@ -79,7 +85,11 @@ async fn baseline_create_guards_open_exists_then_write_flow() {
         .call(json!({"reason": "重复开周期"}), &ctx)
         .await;
     assert!(res.is_error, "已有 open 基线应为 error：{}", res.content);
-    assert!(res.content.contains("baseline_query"), "引导文案应指向查询进度：{}", res.content);
+    assert!(
+        res.content.contains("baseline_query"),
+        "引导文案应指向查询进度：{}",
+        res.content
+    );
 
     // requirement_write add 成功 → ok 结果含登记提示与 changeOp
     // （kind=message 溯源经真实性校验：先落一条真实用户消息并引用其 id）
@@ -113,8 +123,16 @@ async fn baseline_create_guards_open_exists_then_write_flow() {
         )
         .await;
     assert!(!res.is_error, "add 应成功：{}", res.content);
-    assert!(res.content.contains("\"changeOp\":\"add\""), "结果含 changeOp：{}", res.content);
-    assert!(res.content.contains("变更已登记"), "提示登记到基线：{}", res.content);
+    assert!(
+        res.content.contains("\"changeOp\":\"add\""),
+        "结果含 changeOp：{}",
+        res.content
+    );
+    assert!(
+        res.content.contains("变更已登记"),
+        "提示登记到基线：{}",
+        res.content
+    );
 
     // 缺 sources → error 结果（溯源强制）
     let res = reg
@@ -133,7 +151,11 @@ async fn baseline_create_guards_open_exists_then_write_flow() {
         )
         .await;
     assert!(res.is_error, "空 sources 应 error：{}", res.content);
-    assert!(res.content.contains("sources"), "错误应指明溯源要求：{}", res.content);
+    assert!(
+        res.content.contains("sources"),
+        "错误应指明溯源要求：{}",
+        res.content
+    );
 
     // baseline_query scope=all → 列表含基线 #1
     let res = reg
@@ -142,14 +164,20 @@ async fn baseline_create_guards_open_exists_then_write_flow() {
         .call(json!({"scope": "all"}), &ctx)
         .await;
     assert!(!res.is_error, "query 应成功：{}", res.content);
-    assert!(res.content.contains(&created.id.to_string()), "列表含基线 id：{}", res.content);
+    assert!(
+        res.content.contains(&created.id.to_string()),
+        "列表含基线 id：{}",
+        res.content
+    );
 }
 
 /// 溯源真实性校验（编造防线）：message/questionnaire 的 ref_id 瞎猜必须被拦且
 /// 错误信息带自纠指引（id 标注来源）；attachment/parser_output 无 id 体系不校验
 #[tokio::test]
 async fn requirement_write_validates_source_ref_authenticity() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let reg = ToolRegistry::v1();
     let project_id = 990_005;
     let ctx = ctx_with_db(project_id, &db);
@@ -174,7 +202,11 @@ async fn requirement_write_validates_source_ref_authenticity() {
         )
         .await;
     assert!(res.is_error, "message 假引用应被拦：{}", res.content);
-    assert!(res.content.contains("[msg:id]"), "错误应指引 [msg:id] 标注：{}", res.content);
+    assert!(
+        res.content.contains("[msg:id]"),
+        "错误应指引 [msg:id] 标注：{}",
+        res.content
+    );
 
     // questionnaire ref_id 瞎猜 → error + 【问卷轮 id】标注指引
     let res = reg
@@ -215,13 +247,19 @@ async fn requirement_write_validates_source_ref_authenticity() {
             &ctx,
         )
         .await;
-    assert!(!res.is_error, "attachment 无 id 校验应放行：{}", res.content);
+    assert!(
+        !res.is_error,
+        "attachment 无 id 校验应放行：{}",
+        res.content
+    );
 }
 
 /// requirement_query：列表模式 + 详情模式（含溯源 quote）
 #[tokio::test]
 async fn requirement_query_lists_and_details_with_sources() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let reg = ToolRegistry::v1();
     let project_id = 990_003;
     let ctx = ctx_with_db(project_id, &db);
@@ -274,7 +312,11 @@ async fn requirement_query_lists_and_details_with_sources() {
         .call(json!({"requirement_id": rid}), &ctx)
         .await;
     assert!(!res.is_error, "详情应成功：{}", res.content);
-    assert!(res.content.contains("我要导 Excel"), "详情含溯源 quote：{}", res.content);
+    assert!(
+        res.content.contains("我要导 Excel"),
+        "详情含溯源 quote：{}",
+        res.content
+    );
 
     // 列表模式：含条目标题与状态
     let res = reg
@@ -283,13 +325,19 @@ async fn requirement_query_lists_and_details_with_sources() {
         .call(json!({}), &ctx)
         .await;
     assert!(!res.is_error, "列表应成功：{}", res.content);
-    assert!(res.content.contains("导出报表"), "列表含标题：{}", res.content);
+    assert!(
+        res.content.contains("导出报表"),
+        "列表含标题：{}",
+        res.content
+    );
 }
 
 /// baseline_query scope=active 无 open 基线 → ok 引导文本（模型据此判断是否新开周期）
 #[tokio::test]
 async fn baseline_query_active_without_open_baseline_is_guided_ok() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let reg = ToolRegistry::v1();
     let ctx = ctx_with_db(990_004, &db);
     let res = reg
@@ -298,7 +346,11 @@ async fn baseline_query_active_without_open_baseline_is_guided_ok() {
         .call(json!({}), &ctx)
         .await;
     assert!(!res.is_error, "无基线是正常状态不是错误：{}", res.content);
-    assert!(res.content.contains("无 open 基线"), "引导文案：{}", res.content);
+    assert!(
+        res.content.contains("无 open 基线"),
+        "引导文案：{}",
+        res.content
+    );
 }
 
 /// ask_user purpose 透传：SuspendSnapshot.purpose 正确（runner snapshot_from_call）
@@ -346,7 +398,10 @@ async fn ask_user_purpose_propagates_into_suspend_snapshot() {
 }
 
 /// 基线七维审计构造（gap 种子用）：全 closed 挂真实证据，identity 维可带缺口
-pub(crate) fn seven_closed_with_gap(evidence: Vec<i64>, gap: Option<(&str, &str)>) -> Vec<DimensionAudit> {
+pub(crate) fn seven_closed_with_gap(
+    evidence: Vec<i64>,
+    gap: Option<(&str, &str)>,
+) -> Vec<DimensionAudit> {
     audit_domain::AUDIT_DIMENSIONS
         .iter()
         .map(|(k, _, _)| DimensionAudit {
@@ -373,7 +428,9 @@ pub(crate) fn seven_closed_with_gap(evidence: Vec<i64>, gap: Option<(&str, &str)
 /// AllClosed 放行且无提示
 #[tokio::test]
 async fn ask_user_baseline_seal_soft_hint_instead_of_gate_reject() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let reg = ToolRegistry::v1();
     let project_id = 990_010;
     let ctx = ctx_with_db(project_id, &db);
@@ -392,23 +449,46 @@ async fn ask_user_baseline_seal_soft_hint_instead_of_gate_reject() {
     let res = tool.call(seal_args(), &ctx).await;
     assert!(res.suspended, "软门禁下无审计仍应放行出卷：{}", res.content);
     assert!(!res.is_error);
-    assert!(res.content.contains("尚无完整性审计记录"), "提示文案：{}", res.content);
+    assert!(
+        res.content.contains("尚无完整性审计记录"),
+        "提示文案：{}",
+        res.content
+    );
 
     // 2. 有审计但存在 open 缺口 → 放行出卷，摘要附缺口清单（维度名 + 描述 + 建议）
-    let r1 = seed_gate_req(&db, project_id, baseline.id, crate::shared::models::requirement::RequirementStatus::Confirmed).await;
-    let dims = seven_closed_with_gap(
-        vec![r1],
-        Some(("缺账号体系", "要不要登录？")),
-    );
+    let r1 = seed_gate_req(
+        &db,
+        project_id,
+        baseline.id,
+        crate::shared::models::requirement::RequirementStatus::Confirmed,
+    )
+    .await;
+    let dims = seven_closed_with_gap(vec![r1], Some(("缺账号体系", "要不要登录？")));
     audit_domain::record_audit(&db, project_id, Some(baseline.id), 1, 1, 1, &dims, "")
         .await
         .expect("种带缺口审计");
     let res = tool.call(seal_args(), &ctx).await;
-    assert!(res.suspended, "软门禁下 OpenGaps 仍应放行出卷：{}", res.content);
+    assert!(
+        res.suspended,
+        "软门禁下 OpenGaps 仍应放行出卷：{}",
+        res.content
+    );
     assert!(!res.is_error);
-    assert!(res.content.contains("[身份权限]"), "提示含维度名：{}", res.content);
-    assert!(res.content.contains("缺账号体系"), "提示含描述：{}", res.content);
-    assert!(res.content.contains("要不要登录"), "提示含建议提问：{}", res.content);
+    assert!(
+        res.content.contains("[身份权限]"),
+        "提示含维度名：{}",
+        res.content
+    );
+    assert!(
+        res.content.contains("缺账号体系"),
+        "提示含描述：{}",
+        res.content
+    );
+    assert!(
+        res.content.contains("要不要登录"),
+        "提示含建议提问：{}",
+        res.content
+    );
 
     // 3. 缺口闭合 → AllClosed 放行出卷且无提示
     let gaps = crate::shared::models::gap_item::Entity::find()
@@ -417,11 +497,17 @@ async fn ask_user_baseline_seal_soft_hint_instead_of_gate_reject() {
         .await
         .expect("查缺口");
     assert_eq!(gaps.len(), 1);
-    audit_domain::close_gap(&db, gaps[0].id, "本期不做，用户已确认").await.expect("闭合缺口");
+    audit_domain::close_gap(&db, gaps[0].id, "本期不做，用户已确认")
+        .await
+        .expect("闭合缺口");
     let res = tool.call(seal_args(), &ctx).await;
     assert!(res.suspended, "AllClosed 应放行出卷：{}", res.content);
     assert!(!res.is_error);
-    assert!(!res.content.contains("完整性提示"), "全闭合不应附提示：{}", res.content);
+    assert!(
+        !res.content.contains("完整性提示"),
+        "全闭合不应附提示：{}",
+        res.content
+    );
 }
 
 /// 种一条未删条目（证据 id 真实性校验要求）
@@ -431,9 +517,9 @@ pub(crate) async fn seed_gate_req(
     baseline_id: i64,
     status: crate::shared::models::requirement::RequirementStatus,
 ) -> i64 {
-    use sea_orm::{ActiveModelTrait, Set};
     use crate::shared::models::base::{next_id, now_millis};
     use crate::shared::models::requirement::ActiveModel as ReqActive;
+    use sea_orm::{ActiveModelTrait, Set};
     let now = now_millis();
     let id = next_id();
     ReqActive {
@@ -470,13 +556,22 @@ async fn baseline_tools_error_without_db_injection() {
         run_id: None,
         llm: None,
     };
-    for name in ["baseline_create", "baseline_query", "requirement_query", "requirement_write"] {
+    for name in [
+        "baseline_create",
+        "baseline_query",
+        "requirement_query",
+        "requirement_write",
+    ] {
         let res = reg
             .get(name)
             .expect("工具应存在")
             .call(json!({}), &ctx)
             .await;
-        assert!(res.is_error, "{name} 无 db 应返回 error 结果：{}", res.content);
+        assert!(
+            res.is_error,
+            "{name} 无 db 应返回 error 结果：{}",
+            res.content
+        );
     }
 }
 
@@ -512,7 +607,11 @@ async fn ctx_with_llm(
 }
 
 /// 种已提交的定稿确认卷（工具前置校验的对象；run_id 固定 777）
-pub(crate) async fn seed_submitted_seal_round(db: &sea_orm::DatabaseConnection, project_id: i64, baseline_id: i64) -> i64 {
+pub(crate) async fn seed_submitted_seal_round(
+    db: &sea_orm::DatabaseConnection,
+    project_id: i64,
+    baseline_id: i64,
+) -> i64 {
     let now = crate::shared::models::base::now_millis();
     crate::shared::models::questionnaire_round::ActiveModel {
         id: Set(crate::shared::models::base::next_id()),
@@ -564,13 +663,19 @@ fn audit_text_with_gaps(evidence: Vec<i64>, gap_desc: &str) -> String {
 }
 
 /// 登记齐五类产物（走 artifact_registry 真实工具路径）
-pub(crate) async fn register_all_artifacts(project_id: i64, db: &sea_orm::DatabaseConnection, ws_root: &std::path::Path) {
+pub(crate) async fn register_all_artifacts(
+    project_id: i64,
+    db: &sea_orm::DatabaseConnection,
+    ws_root: &std::path::Path,
+) {
     let ws = WorkspaceFs::open(ws_root, project_id);
     // ctx.workspace 必须与写入用的派生根一致（open 会挂 project-{id} 一层）
     let ws_root = ws.project_root().to_path_buf();
     for t in ["srs", "prd", "user_story", "use_case_set", "acceptance"] {
         let path = format!("docs/{t}.md");
-        ws.write(&path, format!("# {t}").as_bytes()).await.expect("写产物源文件");
+        ws.write(&path, format!("# {t}").as_bytes())
+            .await
+            .expect("写产物源文件");
         let ctx = ToolContext {
             session_id: "s-test".to_string(),
             project_id,
@@ -593,12 +698,20 @@ pub(crate) async fn register_all_artifacts(project_id: i64, db: &sea_orm::Databa
 /// 无已提交确认卷 → 拒绝（定稿权守卫：模型凭空调用被挡）
 #[tokio::test]
 async fn baseline_seal_rejects_without_submitted_confirm_round() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = crate::shared::models::base::next_id();
     let baseline = crate::shared::baseline_domain::ensure_initial_baseline(&*db, project_id)
         .await
         .expect("基线 #1");
-    seed_gate_req(&db, project_id, baseline.id, crate::shared::models::requirement::RequirementStatus::Drafted).await;
+    seed_gate_req(
+        &db,
+        project_id,
+        baseline.id,
+        crate::shared::models::requirement::RequirementStatus::Drafted,
+    )
+    .await;
     let ws_root = std::env::temp_dir().join(format!("fde-seal-tool-{project_id}"));
     let ctx = ctx_with_llm(project_id, &db, MockProvider::new(vec![]), &ws_root).await;
 
@@ -608,7 +721,11 @@ async fn baseline_seal_rejects_without_submitted_confirm_round() {
         .call(json!({}), &ctx)
         .await;
     assert!(res.is_error, "无确认卷应拒绝：{}", res.content);
-    assert!(res.content.contains("未找到已提交的定稿确认卷"), "守卫文案：{}", res.content);
+    assert!(
+        res.content.contains("未找到已提交的定稿确认卷"),
+        "守卫文案：{}",
+        res.content
+    );
     std::fs::remove_dir_all(&ws_root).ok();
 }
 
@@ -616,18 +733,29 @@ async fn baseline_seal_rejects_without_submitted_confirm_round() {
 /// 缺口清单即行动清单，模型补条目/发问卷消化后可重调（覆盖面问题，非确认权问题）
 #[tokio::test]
 async fn baseline_seal_blocks_when_audit_has_gaps() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = crate::shared::models::base::next_id();
     let baseline = crate::shared::baseline_domain::ensure_initial_baseline(&*db, project_id)
         .await
         .expect("基线 #1");
-    let r1 = seed_gate_req(&db, project_id, baseline.id, crate::shared::models::requirement::RequirementStatus::Confirmed).await;
+    let r1 = seed_gate_req(
+        &db,
+        project_id,
+        baseline.id,
+        crate::shared::models::requirement::RequirementStatus::Confirmed,
+    )
+    .await;
     seed_submitted_seal_round(&db, project_id, baseline.id).await;
     let ws_root = std::env::temp_dir().join(format!("fde-seal-tool-{project_id}"));
     let ctx = ctx_with_llm(
         project_id,
         &db,
-        MockProvider::new(vec![step_text(&audit_text_with_gaps(vec![r1], "缺账号体系"))]),
+        MockProvider::new(vec![step_text(&audit_text_with_gaps(
+            vec![r1],
+            "缺账号体系",
+        ))]),
         &ws_root,
     )
     .await;
@@ -638,8 +766,16 @@ async fn baseline_seal_blocks_when_audit_has_gaps() {
         .call(json!({}), &ctx)
         .await;
     assert!(res.is_error, "审计有缺口应阻断：{}", res.content);
-    assert!(res.content.contains("完整性门禁未通过"), "阻断文案：{}", res.content);
-    assert!(res.content.contains("缺账号体系"), "缺口清单进对话：{}", res.content);
+    assert!(
+        res.content.contains("完整性门禁未通过"),
+        "阻断文案：{}",
+        res.content
+    );
+    assert!(
+        res.content.contains("缺账号体系"),
+        "缺口清单进对话：{}",
+        res.content
+    );
     assert!(
         res.content.contains("发问卷确认"),
         "缺口消化指引（补条目或发问卷）：{}",
@@ -653,7 +789,9 @@ async fn baseline_seal_blocks_when_audit_has_gaps() {
 
     // 审计已落库但未全闭合 → 收口审计跳过信号不置位
     assert!(
-        !audit_domain::run_audit_all_closed(&*db, project_id, 777).await.expect("查跳过信号"),
+        !audit_domain::run_audit_all_closed(&*db, project_id, 777)
+            .await
+            .expect("查跳过信号"),
         "缺口审计不应触发跳过"
     );
     let b = crate::shared::models::baseline::Entity::find_by_id(baseline.id)
@@ -661,7 +799,10 @@ async fn baseline_seal_blocks_when_audit_has_gaps() {
         .await
         .expect("查基线")
         .expect("存在");
-    assert_eq!(b.status, crate::shared::models::baseline::BaselineStatus::Open);
+    assert_eq!(
+        b.status,
+        crate::shared::models::baseline::BaselineStatus::Open
+    );
     std::fs::remove_dir_all(&ws_root).ok();
 }
 
@@ -669,12 +810,20 @@ async fn baseline_seal_blocks_when_audit_has_gaps() {
 /// 重复调用被 active 基线守卫拒绝（幂等）
 #[tokio::test]
 async fn baseline_seal_seals_and_sets_skip_audit_signal() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = crate::shared::models::base::next_id();
     let baseline = crate::shared::baseline_domain::ensure_initial_baseline(&*db, project_id)
         .await
         .expect("基线 #1");
-    let r1 = seed_gate_req(&db, project_id, baseline.id, crate::shared::models::requirement::RequirementStatus::Confirmed).await;
+    let r1 = seed_gate_req(
+        &db,
+        project_id,
+        baseline.id,
+        crate::shared::models::requirement::RequirementStatus::Confirmed,
+    )
+    .await;
     seed_submitted_seal_round(&db, project_id, baseline.id).await;
     let ws_root = std::env::temp_dir().join(format!("fde-seal-tool-{project_id}"));
     register_all_artifacts(project_id, &db, &ws_root).await;
@@ -692,19 +841,28 @@ async fn baseline_seal_seals_and_sets_skip_audit_signal() {
         .call(json!({}), &ctx)
         .await;
     assert!(!res.is_error, "全闭合应定稿：{}", res.content);
-    assert!(res.content.contains("基线已定稿"), "定稿文案：{}", res.content);
+    assert!(
+        res.content.contains("基线已定稿"),
+        "定稿文案：{}",
+        res.content
+    );
 
     let b = crate::shared::models::baseline::Entity::find_by_id(baseline.id)
         .one(&*db)
         .await
         .expect("查基线")
         .expect("存在");
-    assert_eq!(b.status, crate::shared::models::baseline::BaselineStatus::Sealed);
+    assert_eq!(
+        b.status,
+        crate::shared::models::baseline::BaselineStatus::Sealed
+    );
     assert_eq!(b.snapshot.as_array().expect("快照").len(), 1);
 
     // 收口审计跳过信号置位（runner Completed 分支据此跳过 run_audit）
     assert!(
-        audit_domain::run_audit_all_closed(&*db, project_id, 777).await.expect("查跳过信号"),
+        audit_domain::run_audit_all_closed(&*db, project_id, 777)
+            .await
+            .expect("查跳过信号"),
         "AllClosed 内联审计应触发跳过"
     );
 
@@ -715,7 +873,11 @@ async fn baseline_seal_seals_and_sets_skip_audit_signal() {
         .call(json!({}), &ctx)
         .await;
     assert!(res.is_error, "已 sealed 应拒绝：{}", res.content);
-    assert!(res.content.contains("无 open 基线"), "幂等文案：{}", res.content);
+    assert!(
+        res.content.contains("无 open 基线"),
+        "幂等文案：{}",
+        res.content
+    );
     std::fs::remove_dir_all(&ws_root).ok();
 }
 
@@ -723,12 +885,20 @@ async fn baseline_seal_seals_and_sets_skip_audit_signal() {
 /// 交互：NOTIFY seal_blocked + 固定等待指令（不暴露守卫细节引导模型代行确认）
 #[tokio::test]
 async fn baseline_seal_fails_on_unconfirmed_items() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = crate::shared::models::base::next_id();
     let baseline = crate::shared::baseline_domain::ensure_initial_baseline(&*db, project_id)
         .await
         .expect("基线 #1");
-    let r1 = seed_gate_req(&db, project_id, baseline.id, crate::shared::models::requirement::RequirementStatus::Drafted).await;
+    let r1 = seed_gate_req(
+        &db,
+        project_id,
+        baseline.id,
+        crate::shared::models::requirement::RequirementStatus::Drafted,
+    )
+    .await;
     seed_submitted_seal_round(&db, project_id, baseline.id).await;
     let ws_root = std::env::temp_dir().join(format!("fde-seal-tool-{project_id}"));
     register_all_artifacts(project_id, &db, &ws_root).await;
@@ -761,6 +931,9 @@ async fn baseline_seal_fails_on_unconfirmed_items() {
         .await
         .expect("查基线")
         .expect("存在");
-    assert_eq!(b.status, crate::shared::models::baseline::BaselineStatus::Open);
+    assert_eq!(
+        b.status,
+        crate::shared::models::baseline::BaselineStatus::Open
+    );
     std::fs::remove_dir_all(&ws_root).ok();
 }

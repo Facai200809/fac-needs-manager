@@ -4,9 +4,9 @@
 //!
 //! selfcheck:ignore-coverage —— 测试归口 src/test/gateway/llm_api.rs（CRUD/级联/脱敏/adapter 规则全覆盖）
 
+use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::Json;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, QueryOrder, Set, TransactionTrait,
 };
@@ -92,7 +92,10 @@ pub async fn create_provider(
         .await
         .map_err(internal)?;
     if dup.is_some() {
-        return Err((StatusCode::CONFLICT, format!("provider {} 已存在", input.name)));
+        return Err((
+            StatusCode::CONFLICT,
+            format!("provider {} 已存在", input.name),
+        ));
     }
     let now = now_millis();
     let active = llm_provider::ActiveModel {
@@ -204,7 +207,10 @@ pub async fn create_model(
             .await
             .map_err(internal)?;
     }
-    Ok((StatusCode::CREATED, Json(to_model_out(&state.db, row).await.map_err(internal_any)?)))
+    Ok((
+        StatusCode::CREATED,
+        Json(to_model_out(&state.db, row).await.map_err(internal_any)?),
+    ))
 }
 
 /// DELETE /api/llm/models/{name}
@@ -251,10 +257,18 @@ pub async fn update_provider(
     let mut api_key = row.api_key;
     let mut api_key_env = row.api_key_env;
     if let Some(k) = &input.api_key {
-        api_key = if k.trim().is_empty() { None } else { Some(k.clone()) };
+        api_key = if k.trim().is_empty() {
+            None
+        } else {
+            Some(k.clone())
+        };
     }
     if let Some(e) = &input.api_key_env {
-        api_key_env = if e.trim().is_empty() { None } else { Some(e.clone()) };
+        api_key_env = if e.trim().is_empty() {
+            None
+        } else {
+            Some(e.clone())
+        };
     }
     let active = llm_provider::ActiveModel {
         id: Set(row.id),
@@ -328,7 +342,11 @@ pub async fn update_model(
             .await
             .map_err(internal)?;
     }
-    Ok(Json(to_model_out(&state.db, updated).await.map_err(internal_any)?))
+    Ok(Json(
+        to_model_out(&state.db, updated)
+            .await
+            .map_err(internal_any)?,
+    ))
 }
 
 // ── 可用模型探测 ──
@@ -371,9 +389,16 @@ async fn resolve_probe_key(
     state: &AppState,
     input: &ProbeModelsIn,
 ) -> Result<String, (StatusCode, String)> {
-    if let Some(env_name) = input.api_key_env.as_deref().filter(|s| !s.trim().is_empty()) {
+    if let Some(env_name) = input
+        .api_key_env
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+    {
         return std::env::var(env_name.trim()).map_err(|_| {
-            (StatusCode::BAD_REQUEST, format!("环境变量 {env_name} 未设置"))
+            (
+                StatusCode::BAD_REQUEST,
+                format!("环境变量 {env_name} 未设置"),
+            )
         });
     }
     if let Some(k) = input.api_key.as_deref().filter(|s| !s.trim().is_empty()) {
@@ -393,7 +418,10 @@ async fn resolve_probe_key(
         .ok_or_else(|| (StatusCode::NOT_FOUND, format!("provider {pname} 不存在")))?;
     if let Some(env_name) = &row.api_key_env {
         return std::env::var(env_name).map_err(|_| {
-            (StatusCode::BAD_REQUEST, format!("环境变量 {env_name} 未设置"))
+            (
+                StatusCode::BAD_REQUEST,
+                format!("环境变量 {env_name} 未设置"),
+            )
         });
     }
     row.api_key.ok_or_else(|| {
@@ -446,9 +474,7 @@ pub async fn probe_models(
         // ollama cloud 提供 OpenAI 兼容 /v1/models
         LlmAdapter::OllamaCloud => (
             format!("{base}v1/models"),
-            client
-                .get(format!("{base}v1/models"))
-                .bearer_auth(&api_key),
+            client.get(format!("{base}v1/models")).bearer_auth(&api_key),
         ),
         // 其余按 OpenAI 兼容处理（deepseek/zai/bigmodel/... 均兼容）
         _ => (
@@ -456,20 +482,25 @@ pub async fn probe_models(
             client.get(format!("{base}models")).bearer_auth(&api_key),
         ),
     };
-    let resp = req.send().await.map_err(|e| {
-        (StatusCode::BAD_GATEWAY, format!("探测请求失败: {e}"))
-    })?;
+    let resp = req
+        .send()
+        .await
+        .map_err(|e| (StatusCode::BAD_GATEWAY, format!("探测请求失败: {e}")))?;
     let status = resp.status();
     if !status.is_success() {
         let body = resp.text().await.unwrap_or_default();
         return Err((
             StatusCode::BAD_GATEWAY,
-            format!("探测失败（HTTP {status}）：{}", body.chars().take(200).collect::<String>()),
+            format!(
+                "探测失败（HTTP {status}）：{}",
+                body.chars().take(200).collect::<String>()
+            ),
         ));
     }
-    let v: serde_json::Value = resp.json().await.map_err(|e| {
-        (StatusCode::BAD_GATEWAY, format!("探测响应解析失败: {e}"))
-    })?;
+    let v: serde_json::Value = resp
+        .json()
+        .await
+        .map_err(|e| (StatusCode::BAD_GATEWAY, format!("探测响应解析失败: {e}")))?;
 
     // 三种响应形状：OpenAI/anthropic {"data":[{"id":..}]}；ollama {"models":[{"name":..}]}
     let mut models: Vec<String> = match input.adapter {
@@ -501,7 +532,10 @@ pub async fn probe_models(
 
 /// 数据库错误 → 500
 fn internal(e: sea_orm::DbErr) -> (StatusCode, String) {
-    (StatusCode::INTERNAL_SERVER_ERROR, format!("数据库错误: {e}"))
+    (
+        StatusCode::INTERNAL_SERVER_ERROR,
+        format!("数据库错误: {e}"),
+    )
 }
 
 /// anyhow 错误 → 500

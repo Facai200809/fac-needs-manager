@@ -18,16 +18,39 @@ impl MigrationTrait for Migration {
                 Table::create()
                     .table(Alias::new("llm_providers"))
                     .if_not_exists()
-                    .col(ColumnDef::new(Alias::new("id")).big_integer().not_null().primary_key())
-                    .col(ColumnDef::new(Alias::new("name")).text().not_null().unique_key())
+                    .col(
+                        ColumnDef::new(Alias::new("id"))
+                            .big_integer()
+                            .not_null()
+                            .primary_key(),
+                    )
+                    .col(
+                        ColumnDef::new(Alias::new("name"))
+                            .text()
+                            .not_null()
+                            .unique_key(),
+                    )
                     .col(ColumnDef::new(Alias::new("adapter")).text().not_null())
                     .col(ColumnDef::new(Alias::new("base_url")).text().not_null())
                     // v1 明文落库（RSA 加密属后续阶段，ADR-033 原版为公私钥分角色加解密）
                     .col(ColumnDef::new(Alias::new("api_key")).text())
                     .col(ColumnDef::new(Alias::new("api_key_env")).text())
-                    .col(ColumnDef::new(Alias::new("enabled")).boolean().not_null().default(true))
-                    .col(ColumnDef::new(Alias::new("created_at")).big_integer().not_null())
-                    .col(ColumnDef::new(Alias::new("updated_at")).big_integer().not_null())
+                    .col(
+                        ColumnDef::new(Alias::new("enabled"))
+                            .boolean()
+                            .not_null()
+                            .default(true),
+                    )
+                    .col(
+                        ColumnDef::new(Alias::new("created_at"))
+                            .big_integer()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(Alias::new("updated_at"))
+                            .big_integer()
+                            .not_null(),
+                    )
                     .to_owned(),
             )
             .await?;
@@ -38,13 +61,45 @@ impl MigrationTrait for Migration {
                 Table::create()
                     .table(Alias::new("llm_models"))
                     .if_not_exists()
-                    .col(ColumnDef::new(Alias::new("id")).big_integer().not_null().primary_key())
-                    .col(ColumnDef::new(Alias::new("name")).text().not_null().unique_key())
-                    .col(ColumnDef::new(Alias::new("provider_id")).big_integer().not_null())
-                    .col(ColumnDef::new(Alias::new("is_default")).boolean().not_null().default(false))
-                    .col(ColumnDef::new(Alias::new("enabled")).boolean().not_null().default(true))
-                    .col(ColumnDef::new(Alias::new("created_at")).big_integer().not_null())
-                    .col(ColumnDef::new(Alias::new("updated_at")).big_integer().not_null())
+                    .col(
+                        ColumnDef::new(Alias::new("id"))
+                            .big_integer()
+                            .not_null()
+                            .primary_key(),
+                    )
+                    .col(
+                        ColumnDef::new(Alias::new("name"))
+                            .text()
+                            .not_null()
+                            .unique_key(),
+                    )
+                    .col(
+                        ColumnDef::new(Alias::new("provider_id"))
+                            .big_integer()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(Alias::new("is_default"))
+                            .boolean()
+                            .not_null()
+                            .default(false),
+                    )
+                    .col(
+                        ColumnDef::new(Alias::new("enabled"))
+                            .boolean()
+                            .not_null()
+                            .default(true),
+                    )
+                    .col(
+                        ColumnDef::new(Alias::new("created_at"))
+                            .big_integer()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(Alias::new("updated_at"))
+                            .big_integer()
+                            .not_null(),
+                    )
                     .to_owned(),
             )
             .await?;

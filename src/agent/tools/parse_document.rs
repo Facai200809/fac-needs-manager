@@ -3,7 +3,7 @@
 //! 只经 parser 白名单解析，不自碰 fs（domain-extra-rule §2）。
 
 use async_trait::async_trait;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use super::{Tool, ToolContext, ToolResult, ToolSpec};
 use crate::shared::parser;

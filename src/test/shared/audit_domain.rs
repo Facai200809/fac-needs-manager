@@ -7,8 +7,8 @@ use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
 use serde_json::json;
 
 use crate::shared::audit_domain::{
-    self, audit_digest, gate_status, parse_audit_json, record_audit, AuditError, DimensionAudit,
-    DimensionStatus, GateStatus, GapDraft,
+    self, AuditError, DimensionAudit, DimensionStatus, GapDraft, GateStatus, audit_digest,
+    gate_status, parse_audit_json, record_audit,
 };
 use crate::shared::baseline_domain;
 use crate::shared::models::base::{next_id, now_millis};
@@ -18,9 +18,7 @@ use crate::shared::models::completeness_audit::{
 use crate::shared::models::gap_item::{
     ActiveModel as GapActive, Column as GapColumn, Entity as GapEntity,
 };
-use crate::shared::models::requirement::{
-    ActiveModel as ReqActive, RequirementStatus,
-};
+use crate::shared::models::requirement::{ActiveModel as ReqActive, RequirementStatus};
 use crate::test::common::connect_test_db;
 
 /// 空白维（无缺口）
@@ -242,7 +240,10 @@ fn parse_rejects_missing_or_duplicate_dimensions() {
 /// 非 JSON 顶层 → Parse
 #[test]
 fn parse_rejects_non_object_input() {
-    assert!(matches!(parse_audit_json(&json!("垃圾")), Err(AuditError::Parse(_))));
+    assert!(matches!(
+        parse_audit_json(&json!("垃圾")),
+        Err(AuditError::Parse(_))
+    ));
 }
 
 // ─── 落库 + 对账（DB） ─────────────────────────────────────────
@@ -251,7 +252,9 @@ fn parse_rejects_non_object_input() {
 /// / 同缺口保持不动（不重置 asking）；旧审计置 replaced 保留行
 #[tokio::test]
 async fn record_audit_replaces_and_reconciles_gaps() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let baseline = baseline_domain::ensure_initial_baseline(&*db, project_id)
         .await
@@ -265,9 +268,18 @@ async fn record_audit_replaces_and_reconciles_gaps() {
         "process_loop" => Some(blank_with_gap(k, "缺订单流程", "订单从哪来到哪去？")),
         _ => None,
     });
-    let a1 = record_audit(&db, project_id, Some(baseline.id), 1, 1, 1, &dims1, "首轮总评")
-        .await
-        .expect("审计 1 落库");
+    let a1 = record_audit(
+        &db,
+        project_id,
+        Some(baseline.id),
+        1,
+        1,
+        1,
+        &dims1,
+        "首轮总评",
+    )
+    .await
+    .expect("审计 1 落库");
     let gaps = GapEntity::find()
         .filter(GapColumn::ProjectId.eq(project_id))
         .all(&*db)
@@ -276,7 +288,11 @@ async fn record_audit_replaces_and_reconciles_gaps() {
     assert_eq!(gaps.len(), 1, "新缺口应 insert open");
     assert_eq!(gaps[0].dimension, "process_loop");
     assert_eq!(gaps[0].status, "open");
-    let a1_row = AuditEntity::find_by_id(a1).one(&*db).await.expect("查审计 1").expect("审计 1 行");
+    let a1_row = AuditEntity::find_by_id(a1)
+        .one(&*db)
+        .await
+        .expect("查审计 1")
+        .expect("审计 1 行");
     assert_eq!(a1_row.status, STATUS_ACTIVE);
     assert_eq!(a1_row.closed_count, 1);
     assert_eq!(a1_row.summary.as_deref(), Some("首轮总评"));
@@ -293,8 +309,15 @@ async fn record_audit_replaces_and_reconciles_gaps() {
         .expect("审计 2 落库");
 
     // 审计 1 置 replaced 保留行（溯源资产）；active 唯一
-    let a1_after = AuditEntity::find_by_id(a1).one(&*db).await.expect("查审计 1").expect("审计 1 行");
-    assert_eq!(a1_after.status, STATUS_REPLACED, "旧审计应置 replaced 且保留");
+    let a1_after = AuditEntity::find_by_id(a1)
+        .one(&*db)
+        .await
+        .expect("查审计 1")
+        .expect("审计 1 行");
+    assert_eq!(
+        a1_after.status, STATUS_REPLACED,
+        "旧审计应置 replaced 且保留"
+    );
     let active = AuditEntity::find()
         .filter(AuditColumn::ProjectId.eq(project_id))
         .filter(AuditColumn::Status.eq(STATUS_ACTIVE))
@@ -311,11 +334,17 @@ async fn record_audit_replaces_and_reconciles_gaps() {
         .expect("查缺口");
     gaps.sort_by_key(|g| g.created_at);
     assert_eq!(gaps.len(), 2, "闭合行保留 + 新增一条");
-    let closed_gap = gaps.iter().find(|g| g.dimension == "process_loop").expect("旧缺口行");
+    let closed_gap = gaps
+        .iter()
+        .find(|g| g.dimension == "process_loop")
+        .expect("旧缺口行");
     assert_eq!(closed_gap.status, "closed");
     assert_eq!(closed_gap.close_note.as_deref(), Some("后续审计闭合"));
     assert!(closed_gap.closed_at.is_some());
-    let new_gap = gaps.iter().find(|g| g.dimension == "data").expect("新缺口行");
+    let new_gap = gaps
+        .iter()
+        .find(|g| g.dimension == "data")
+        .expect("新缺口行");
     assert_eq!(new_gap.status, "open");
 
     // 对账"保持"：data 缺口置 asking 后，审计 3 仍报同缺口 → 不重置、不重复
@@ -341,7 +370,9 @@ async fn record_audit_replaces_and_reconciles_gaps() {
 /// 证据校验：evidence_ids 不在 requirements 表 → 拒绝整份审计（无落库）
 #[tokio::test]
 async fn record_audit_rejects_fabricated_evidence_ids() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let baseline = baseline_domain::ensure_initial_baseline(&*db, project_id)
         .await
@@ -352,8 +383,7 @@ async fn record_audit_rejects_fabricated_evidence_ids() {
         "role_goal" => Some(closed(k, vec![999_999_999])), // 编造 id
         _ => None,
     });
-    let result = record_audit(&db, project_id, Some(baseline.id), 1, 1, 1, &dims, "")
-        .await;
+    let result = record_audit(&db, project_id, Some(baseline.id), 1, 1, 1, &dims, "").await;
     match result {
         Err(AuditError::Parse(msg)) => assert!(msg.contains("证据条目 ID"), "{msg}"),
         other => panic!("应拒绝整份审计: {other:?}"),
@@ -371,7 +401,9 @@ async fn record_audit_rejects_fabricated_evidence_ids() {
 /// NoAudit / OpenGaps / AllClosed 三态
 #[tokio::test]
 async fn gate_status_covers_three_states() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let baseline = baseline_domain::ensure_initial_baseline(&*db, project_id)
         .await
@@ -380,7 +412,9 @@ async fn gate_status_covers_three_states() {
 
     // 1. 无审计 → NoAudit
     assert!(matches!(
-        gate_status(&*db, project_id, baseline.id).await.expect("gate"),
+        gate_status(&*db, project_id, baseline.id)
+            .await
+            .expect("gate"),
         GateStatus::NoAudit
     ));
 
@@ -393,7 +427,10 @@ async fn gate_status_covers_three_states() {
     record_audit(&db, project_id, Some(baseline.id), 1, 1, 1, &dims, "")
         .await
         .expect("落库");
-    match gate_status(&*db, project_id, baseline.id).await.expect("gate") {
+    match gate_status(&*db, project_id, baseline.id)
+        .await
+        .expect("gate")
+    {
         GateStatus::OpenGaps { gaps, .. } => assert_eq!(gaps.len(), 1),
         other => panic!("应 OpenGaps: {other:?}"),
     }
@@ -403,7 +440,10 @@ async fn gate_status_covers_three_states() {
     record_audit(&db, project_id, Some(baseline.id), 1, 2, 1, &dims_all, "")
         .await
         .expect("落库");
-    match gate_status(&*db, project_id, baseline.id).await.expect("gate") {
+    match gate_status(&*db, project_id, baseline.id)
+        .await
+        .expect("gate")
+    {
         GateStatus::AllClosed { .. } => {}
         other => panic!("应 AllClosed: {other:?}"),
     }
@@ -414,23 +454,39 @@ async fn gate_status_covers_three_states() {
 /// digest：无审计 → None；有审计 → 含维度名/缺口描述/闭合数的稳定格式
 #[tokio::test]
 async fn audit_digest_format_is_stable() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let baseline = baseline_domain::ensure_initial_baseline(&*db, project_id)
         .await
         .expect("基线 #1");
     let r1 = seed_req(&db, project_id, baseline.id).await;
 
-    assert!(audit_digest(&db, project_id).await.expect("digest").is_none());
+    assert!(
+        audit_digest(&db, project_id)
+            .await
+            .expect("digest")
+            .is_none()
+    );
 
     let dims = seven(|k| match k {
         "role_goal" => Some(closed(k, vec![r1])),
         "identity" => Some(blank_with_gap(k, "缺账号体系", "要不要登录？")),
         _ => None,
     });
-    record_audit(&db, project_id, Some(baseline.id), 1, 1, 1, &dims, "首轮总评")
-        .await
-        .expect("落库");
+    record_audit(
+        &db,
+        project_id,
+        Some(baseline.id),
+        1,
+        1,
+        1,
+        &dims,
+        "首轮总评",
+    )
+    .await
+    .expect("落库");
     let text = audit_digest(&db, project_id)
         .await
         .expect("digest")

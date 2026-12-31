@@ -32,8 +32,8 @@ impl DocumentParser for XlsxParser {
 fn parse_xlsx_bytes(bytes: &[u8], rel: &str) -> anyhow::Result<String> {
     use calamine::Reader;
     let cursor = std::io::Cursor::new(bytes);
-    let mut workbook =
-        calamine::open_workbook_auto_from_rs(cursor).map_err(|e| anyhow::anyhow!("打开 {rel} 失败: {e}"))?;
+    let mut workbook = calamine::open_workbook_auto_from_rs(cursor)
+        .map_err(|e| anyhow::anyhow!("打开 {rel} 失败: {e}"))?;
     let mut out = String::new();
     let sheet_names = workbook.sheet_names().to_vec();
     for name in sheet_names {

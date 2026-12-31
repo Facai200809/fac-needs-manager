@@ -102,9 +102,9 @@ pub struct ToolContext {
 impl ToolContext {
     /// 取库连接（未注入时给出可行动的错误提示）
     pub fn db(&self) -> Result<&sea_orm::DatabaseConnection, String> {
-        self.db.as_ref().ok_or_else(|| {
-            "数据库连接未注入（ToolContext.db），基线体系工具不可用".to_string()
-        })
+        self.db
+            .as_ref()
+            .ok_or_else(|| "数据库连接未注入（ToolContext.db），基线体系工具不可用".to_string())
     }
 
     /// 取 run id（审计溯源）
@@ -184,10 +184,7 @@ impl ToolRegistry {
     /// 由工具列表构建
     pub fn from_list(tools: Vec<Arc<dyn Tool>>) -> Self {
         Self {
-            tools: tools
-                .into_iter()
-                .map(|t| (t.spec().name, t))
-                .collect(),
+            tools: tools.into_iter().map(|t| (t.spec().name, t)).collect(),
         }
     }
 

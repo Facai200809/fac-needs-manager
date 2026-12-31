@@ -41,8 +41,8 @@ pub fn suffix_of(rel_path: &str) -> Option<String> {
 
 /// 按后缀挑选解析器并解析；无匹配解析器 → 明确报错（不 fallback 执行任何脚本）
 pub async fn parse_file(ws: &WorkspaceFs, rel_path: &str) -> anyhow::Result<ParsedDoc> {
-    let suffix = suffix_of(rel_path)
-        .ok_or_else(|| anyhow::anyhow!("无法识别文件后缀: {rel_path}"))?;
+    let suffix =
+        suffix_of(rel_path).ok_or_else(|| anyhow::anyhow!("无法识别文件后缀: {rel_path}"))?;
 
     let parsers: Vec<std::sync::Arc<dyn DocumentParser>> = vec![
         std::sync::Arc::new(xlsx::XlsxParser),

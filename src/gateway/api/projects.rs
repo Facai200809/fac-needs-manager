@@ -1,9 +1,11 @@
 //! 项目 API：创建（multipart：名称/描述/附件）· 列表 · 详情 · 编辑 · 软删除
 
+use axum::Json;
 use axum::extract::{Multipart, Path, State};
 use axum::http::StatusCode;
-use axum::Json;
-use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, QueryOrder, Set, TransactionTrait};
+use sea_orm::{
+    ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, QueryOrder, Set, TransactionTrait,
+};
 
 use crate::gateway::AppState;
 use crate::shared::models::base::{next_id, now_millis};
@@ -49,10 +51,12 @@ pub async fn create_project(
                     .map_err(|e| (StatusCode::BAD_REQUEST, format!("读取 name 失败: {e}")))?;
             }
             "description" => {
-                description = field
-                    .text()
-                    .await
-                    .map_err(|e| (StatusCode::BAD_REQUEST, format!("读取 description 失败: {e}")))?;
+                description = field.text().await.map_err(|e| {
+                    (
+                        StatusCode::BAD_REQUEST,
+                        format!("读取 description 失败: {e}"),
+                    )
+                })?;
             }
             "mode" => {
                 mode = field
@@ -101,35 +105,56 @@ pub async fn create_project(
         updated_at: Set(now),
         deleted_at: Set(None),
     };
-    let tx = state
-        .db
-        .begin()
-        .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("开启事务失败: {e}")))?;
-    let model = active
-        .insert(&tx)
-        .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("创建项目失败: {e}")))?;
+    let tx = state.db.begin().await.map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("开启事务失败: {e}"),
+        )
+    })?;
+    let model = active.insert(&tx).await.map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("创建项目失败: {e}"),
+        )
+    })?;
     crate::shared::baseline_domain::ensure_initial_baseline(&tx, model.id)
         .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("挂接基线失败: {e}")))?;
-    tx.commit()
-        .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("提交事务失败: {e}")))?;
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("挂接基线失败: {e}"),
+            )
+        })?;
+    tx.commit().await.map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("提交事务失败: {e}"),
+        )
+    })?;
 
     // 附件落 WorkspaceFs（唯一 fs 入口）；解析由 Agent 经 parse_document 按需触发
     let ws = WorkspaceFs::open(&state.cfg.workspace_root, model.id);
-    ws.prepare()
-        .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("创建工作空间失败: {e}")))?;
+    ws.prepare().await.map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("创建工作空间失败: {e}"),
+        )
+    })?;
     for (basename, bytes) in &attachments {
         let rel = format!("uploads/{basename}");
-        ws.write(&rel, bytes)
-            .await
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("保存附件失败: {e}")))?;
+        ws.write(&rel, bytes).await.map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("保存附件失败: {e}"),
+            )
+        })?;
     }
 
-    tracing::info!(project_id = model.id, attachments = attachments.len(), "项目已创建");
+    tracing::info!(
+        project_id = model.id,
+        attachments = attachments.len(),
+        "项目已创建"
+    );
     Ok((StatusCode::CREATED, Json(to_project_out(&model))))
 }
 
@@ -142,7 +167,12 @@ pub async fn list_projects(
         .order_by_desc(project::Column::CreatedAt)
         .all(&state.db)
         .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("查询项目失败: {e}")))?;
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("查询项目失败: {e}"),
+            )
+        })?;
     Ok(Json(rows.iter().map(to_project_out).collect()))
 }
 
@@ -154,7 +184,12 @@ pub async fn get_project(
     let model = project::Entity::find_by_id(id)
         .one(&state.db)
         .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("查询项目失败: {e}")))?
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("查询项目失败: {e}"),
+            )
+        })?
         .ok_or_else(|| (StatusCode::NOT_FOUND, format!("项目 {id} 不存在")))?;
     Ok(Json(to_project_out(&model)))
 }
@@ -173,10 +208,12 @@ pub async fn update_project(
     active.name = Set(input.name.trim().to_string());
     active.description = Set(input.description);
     active.updated_at = Set(now_millis());
-    let model = active
-        .update(&state.db)
-        .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("更新项目失败: {e}")))?;
+    let model = active.update(&state.db).await.map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("更新项目失败: {e}"),
+        )
+    })?;
     tracing::info!(project_id = id, "项目已更新");
     Ok(Json(to_project_out(&model)))
 }
@@ -190,24 +227,28 @@ pub async fn delete_project(
     let mut active: project::ActiveModel = model.into();
     active.deleted_at = Set(Some(now_millis()));
     active.updated_at = Set(now_millis());
-    active
-        .update(&state.db)
-        .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("删除项目失败: {e}")))?;
+    active.update(&state.db).await.map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("删除项目失败: {e}"),
+        )
+    })?;
     tracing::info!(project_id = id, "项目已软删除");
     Ok(StatusCode::NO_CONTENT)
 }
 
 /// 按 id 查未删除项目；不存在（含已删除）返回 404
-async fn find_alive(
-    state: &AppState,
-    id: i64,
-) -> Result<project::Model, (StatusCode, String)> {
+async fn find_alive(state: &AppState, id: i64) -> Result<project::Model, (StatusCode, String)> {
     project::Entity::find_by_id(id)
         .filter(project::Column::DeletedAt.is_null())
         .one(&state.db)
         .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("查询项目失败: {e}")))?
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("查询项目失败: {e}"),
+            )
+        })?
         .ok_or_else(|| (StatusCode::NOT_FOUND, format!("项目 {id} 不存在")))
 }
 

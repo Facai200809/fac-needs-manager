@@ -6,12 +6,14 @@ use serde_json::json;
 use tokio::sync::Barrier;
 
 use crate::shared::models::agent_run_job::JobKind;
-use crate::shared::queue::{pg_queue, NewJob};
+use crate::shared::queue::{NewJob, pg_queue};
 use crate::test::common::connect_test_db;
 
 #[tokio::test]
 async fn concurrent_claim_no_duplicates() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let queue = pg_queue(db.clone());
 
     // 入队 3 个同项目 job
@@ -42,22 +44,37 @@ async fn concurrent_claim_no_duplicates() {
     let mut claimed = Vec::new();
     for h in handles {
         if let Some(job) = h.await.expect("claim 任务") {
-            claimed.push(job.id);
+            claimed.push((job.id, job.claimed_at));
         }
     }
     claimed.sort();
     claimed.dedup();
-    assert_eq!(claimed.len(), 1, "同项目互斥：并发 claim 只允许 1 个: {claimed:?}");
-    assert!(ids.contains(&claimed[0]), "抢到的是入队的 job");
+    assert_eq!(
+        claimed.len(),
+        1,
+        "同项目互斥：并发 claim 只允许 1 个: {claimed:?}"
+    );
+    assert!(ids.contains(&claimed[0].0), "抢到的是入队的 job");
 
     // complete 后互斥解除 → FIFO 取下一个
-    queue.complete(claimed[0]).await.expect("complete");
-    let second = queue.claim().await.expect("claim").expect("互斥解除后可 claim");
+    let (c1, t1) = claimed[0];
+    queue.complete(c1, t1).await.expect("complete");
+    let second = queue
+        .claim()
+        .await
+        .expect("claim")
+        .expect("互斥解除后可 claim");
     assert_eq!(second.id, ids[1], "FIFO 取下一个");
-    queue.complete(ids[1]).await.expect("complete");
+    queue
+        .complete(ids[1], second.claimed_at)
+        .await
+        .expect("complete");
     let third = queue.claim().await.expect("claim").expect("第三个可 claim");
     assert_eq!(third.id, ids[2]);
-    queue.complete(ids[2]).await.expect("complete");
+    queue
+        .complete(ids[2], third.claimed_at)
+        .await
+        .expect("complete");
 
     // 全部收口后应无 pending
     assert!(
@@ -69,7 +86,9 @@ async fn concurrent_claim_no_duplicates() {
 /// fail 收口同样解除互斥：claimed → failed 后同项目可继续消费
 #[tokio::test]
 async fn fail_releases_project_mutex() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let queue = pg_queue(db.clone());
     let j1 = queue
         .enqueue(NewJob {
@@ -92,12 +111,16 @@ async fn fail_releases_project_mutex() {
 
     let first = queue.claim().await.expect("claim").expect("有 job");
     assert_eq!(first.id, j1);
-    assert!(
-        queue.claim().await.expect("claim").is_none(),
-        "互斥生效"
-    );
+    assert!(queue.claim().await.expect("claim").is_none(), "互斥生效");
 
-    queue.fail(j1, "测试失败原因").await.expect("fail");
-    let second = queue.claim().await.expect("claim").expect("fail 后互斥解除");
+    queue
+        .fail(j1, first.claimed_at, "测试失败原因")
+        .await
+        .expect("fail");
+    let second = queue
+        .claim()
+        .await
+        .expect("claim")
+        .expect("fail 后互斥解除");
     assert_eq!(second.id, j2);
 }

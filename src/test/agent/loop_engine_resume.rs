@@ -7,11 +7,13 @@ use crate::agent::loop_engine::{Decision, LoopEngine, LoopOutcome};
 use crate::agent::session::{Session, SessionConfig};
 use crate::agent::store::{CheckpointDelta, RunStore};
 use crate::shared::schema::chat::{ContentBlock, Message, MessageRole};
-use crate::test::common::{connect_test_db, step_text, MockProvider};
+use crate::test::common::{MockProvider, connect_test_db, step_text};
 
 #[tokio::test]
 async fn waiting_with_decisions_replays_and_completes() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let ws_root = std::env::temp_dir().join(format!("fde-loop-resume-{}", std::process::id()));
     let project_id = 993_001;
 
@@ -19,7 +21,11 @@ async fn waiting_with_decisions_replays_and_completes() {
     let store = RunStore::new(&db, project_id, 2).await.expect("创建 run");
     let assistant = Message {
         role: MessageRole::Assistant,
-        content: vec![ContentBlock::tool_use("call-9", "ask_user", serde_json::json!({}))],
+        content: vec![ContentBlock::tool_use(
+            "call-9",
+            "ask_user",
+            serde_json::json!({}),
+        )],
         batch: Some(2),
         turn: Some(1),
     };
@@ -52,10 +58,15 @@ async fn waiting_with_decisions_replays_and_completes() {
         },
         2,
     );
-    let engine = LoopEngine::new(provider, crate::agent::tools::ToolRegistry::v1(), Some(store2))
-        .with_decisions(vec![
-            Decision { tool_use_id: "call-9".to_string(), value: Some("每月盘点".to_string()) },
-        ]);
+    let engine = LoopEngine::new(
+        provider,
+        crate::agent::tools::ToolRegistry::v1(),
+        Some(store2),
+    )
+    .with_decisions(vec![Decision {
+        tool_use_id: "call-9".to_string(),
+        value: Some("每月盘点".to_string()),
+    }]);
     let outcome = engine.run(&mut session, "").await.expect("续跑");
     assert!(matches!(outcome, LoopOutcome::Completed { .. }));
 
@@ -66,10 +77,9 @@ async fn waiting_with_decisions_replays_and_completes() {
         .find(|m| m.role == MessageRole::Tool)
         .expect("应有重放的 tool 消息");
     assert!(
-        tool_msg
-            .content
-            .iter()
-            .any(|b| matches!(b, ContentBlock::ToolResult { content, .. } if content == "每月盘点")),
+        tool_msg.content.iter().any(
+            |b| matches!(b, ContentBlock::ToolResult { content, .. } if content == "每月盘点")
+        ),
         "答案应重放为工具结果"
     );
 

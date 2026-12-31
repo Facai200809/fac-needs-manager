@@ -5,14 +5,14 @@
 
 use std::sync::Arc;
 
+use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use axum::Router;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
 use serde_json::json;
 use tower::ServiceExt;
 
-use crate::gateway::{build_router, AppState};
+use crate::gateway::{AppState, build_router};
 use crate::shared::models::base::{next_id, now_millis};
 use crate::shared::models::project::ActiveModel as ProjActive;
 use crate::shared::models::questionnaire_item::{
@@ -21,16 +21,15 @@ use crate::shared::models::questionnaire_item::{
 use crate::shared::models::questionnaire_round::{
     ActiveModel as RoundActive, RoundPurpose, RoundStatus,
 };
-use crate::test::common::{connect_test_db, MockQueue};
+use crate::test::common::{MockQueue, connect_test_db};
 
 fn app(db: sea_orm::DatabaseConnection) -> Router {
     build_router(AppState {
         db,
         queue: Arc::new(MockQueue::new()),
-        cfg: crate::test::common::test_cfg(std::env::temp_dir().join(format!(
-            "fde-q-map-{}",
-            std::process::id()
-        ))),
+        cfg: crate::test::common::test_cfg(
+            std::env::temp_dir().join(format!("fde-q-map-{}", std::process::id())),
+        ),
     })
 }
 
@@ -126,14 +125,22 @@ async fn submit_answer(
         .expect("响应");
     let status = resp.status();
     if status != StatusCode::ACCEPTED {
-        let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX).await.expect("体");
-        panic!("提交应 202，实际 {status}: {}", String::from_utf8_lossy(&bytes));
+        let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .expect("体");
+        panic!(
+            "提交应 202，实际 {status}: {}",
+            String::from_utf8_lossy(&bytes)
+        );
     }
     status
 }
 
 /// 查回唯一直映射测试题（按项目隔离，互不干扰）
-async fn item_of(db: &sea_orm::DatabaseConnection, project_id: i64) -> crate::shared::models::questionnaire_item::Model {
+async fn item_of(
+    db: &sea_orm::DatabaseConnection,
+    project_id: i64,
+) -> crate::shared::models::questionnaire_item::Model {
     ItemEntity::find()
         .filter(ItemColumn::ProjectId.eq(project_id))
         .one(db)
@@ -145,7 +152,9 @@ async fn item_of(db: &sea_orm::DatabaseConnection, project_id: i64) -> crate::sh
 /// display[i] 命中且 i 落在原版范围 → 落原版 options[i]（专业答案）
 #[tokio::test]
 async fn selection_answer_maps_to_original_option() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, round_id) = seed_round(
         &db,
         Some(vec!["私有化部署", "SaaS"]),
@@ -164,7 +173,9 @@ async fn selection_answer_maps_to_original_option() {
 /// 逃生选项命中（下标超出原版范围）→ 原话透传给主 Agent
 #[tokio::test]
 async fn escape_option_passes_through_verbatim() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, round_id) = seed_round(
         &db,
         Some(vec!["私有化部署", "SaaS"]),
@@ -183,7 +194,9 @@ async fn escape_option_passes_through_verbatim() {
 /// 自由输入未命中 → 原样透传
 #[tokio::test]
 async fn free_text_passes_through_verbatim() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, round_id) = seed_round(
         &db,
         Some(vec!["私有化部署", "SaaS"]),
@@ -205,17 +218,29 @@ async fn free_text_passes_through_verbatim() {
 /// 多选：选项片段 + 自由输入片段混合，逐片段映射后按「、」重组
 #[tokio::test]
 async fn multiselect_mixed_parts_mapped_and_joined() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, round_id) = seed_round(
         &db,
         Some(vec!["库存盘点", "批次追溯"]),
-        Some(vec!["要知道每种货还剩多少", "能查到每批货的去向", "你帮我定"]),
+        Some(vec![
+            "要知道每种货还剩多少",
+            "能查到每批货的去向",
+            "你帮我定",
+        ]),
         true,
     )
     .await;
     let router = app(db.clone());
 
-    submit_answer(&router, project_id, round_id, "要知道每种货还剩多少、还得能导出报表").await;
+    submit_answer(
+        &router,
+        project_id,
+        round_id,
+        "要知道每种货还剩多少、还得能导出报表",
+    )
+    .await;
     let item = item_of(&db, project_id).await;
     assert_eq!(
         item.answer.as_deref(),
@@ -227,14 +252,11 @@ async fn multiselect_mixed_parts_mapped_and_joined() {
 /// 旧轮次（display_options NULL）→ 原样落库，不映射
 #[tokio::test]
 async fn legacy_item_without_display_passes_through() {
-    let Some(db) = connect_test_db().await else { return };
-    let (project_id, round_id) = seed_round(
-        &db,
-        Some(vec!["私有化部署", "SaaS"]),
-        None,
-        false,
-    )
-    .await;
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
+    let (project_id, round_id) =
+        seed_round(&db, Some(vec!["私有化部署", "SaaS"]), None, false).await;
     let router = app(db.clone());
 
     submit_answer(&router, project_id, round_id, "装在自己服务器上").await;
@@ -249,7 +271,9 @@ async fn legacy_item_without_display_passes_through() {
 /// display_answer 存用户提交原文（回显真源，与映射后的 answer 列并存）
 #[tokio::test]
 async fn display_answer_stores_submitted_text() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, round_id) = seed_round(
         &db,
         Some(vec!["每日", "每周"]),

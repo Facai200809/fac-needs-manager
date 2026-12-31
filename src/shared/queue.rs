@@ -3,11 +3,11 @@
 //! 全部队列 SQL（含 `FOR UPDATE SKIP LOCKED`）收敛在本文件 PgJobQueue impl 内——
 //! 这是 domain-extra-rule §1 的豁免点；gateway/agent/worker 出现队列 SQL 会被静态检测拦截。
 
+use sea_orm::sea_query::Expr;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseBackend, DatabaseConnection,
     EntityTrait, FromQueryResult, QueryFilter, Statement, TransactionTrait,
 };
-use sea_orm::sea_query::Expr;
 use serde_json::Value;
 
 use crate::shared::models;
@@ -34,10 +34,10 @@ pub trait JobQueue: Send + Sync {
     async fn enqueue(&self, job: NewJob) -> anyhow::Result<JobModel>;
     /// 原子 claim 一个 pending job（SKIP LOCKED，多 worker 并发安全）
     async fn claim(&self) -> anyhow::Result<Option<JobModel>>;
-    /// 标记 job 完成
-    async fn complete(&self, job_id: i64) -> anyhow::Result<()>;
-    /// 标记 job 失败（reason 记日志，v1 不落表）
-    async fn fail(&self, job_id: i64, reason: &str) -> anyhow::Result<()>;
+    /// 标记 job 完成（fencing：claimed_at 与当前行不符则 no-op，防孤儿任务覆盖活任务状态）
+    async fn complete(&self, job_id: i64, claimed_at: Option<i64>) -> anyhow::Result<()>;
+    /// 标记 job 失败（reason 记日志，v1 不落表；fencing 同 complete）
+    async fn fail(&self, job_id: i64, claimed_at: Option<i64>, reason: &str) -> anyhow::Result<()>;
     /// stale 回收：claimed 超时未完成的 job 重新置 pending（崩溃恢复）
     async fn reclaim_stale(&self, older_than_ms: i64) -> anyhow::Result<u64>;
 }
@@ -83,7 +83,8 @@ impl JobQueue for PgJobQueue {
         // 把 claim 串行化——claim 低频（毫秒级完成），全局锁无吞吐代价；锁随事务结束
         // 自动释放，崩溃无残留
         let tx = self.db.begin().await?;
-        tx.execute_unprepared("SELECT pg_advisory_xact_lock(7020001)").await?;
+        tx.execute_unprepared("SELECT pg_advisory_xact_lock(7020001)")
+            .await?;
         // 唯一的 SKIP LOCKED claim SQL：按 created_at 先进先出，行锁避免多 worker 重复消费
         let sql = r#"
             UPDATE agent_run_jobs
@@ -99,11 +100,7 @@ impl JobQueue for PgJobQueue {
                 FOR UPDATE SKIP LOCKED
             )
             RETURNING *"#;
-        let stmt = Statement::from_sql_and_values(
-            DatabaseBackend::Postgres,
-            sql,
-            [now.into()],
-        );
+        let stmt = Statement::from_sql_and_values(DatabaseBackend::Postgres, sql, [now.into()]);
         let row = tx.query_one_raw(stmt).await?;
         tx.commit().await?;
         match row {
@@ -112,37 +109,56 @@ impl JobQueue for PgJobQueue {
         }
     }
 
-    async fn complete(&self, job_id: i64) -> anyhow::Result<()> {
+    async fn complete(&self, job_id: i64, claimed_at: Option<i64>) -> anyhow::Result<()> {
         let now = now_millis();
-        JobEntity::update_many()
+        let mut q = JobEntity::update_many()
             .col_expr(JobColumn::Status, Expr::value("completed"))
+            // token 一次性失效：terminal 后 claimed_at 清空，同 token 的后续 fail 不可能命中
+            .col_expr(JobColumn::ClaimedAt, Expr::value(Option::<i64>::None))
             .col_expr(JobColumn::UpdatedAt, Expr::value(now))
-            .filter(JobColumn::Id.eq(job_id))
-            .exec(&self.db)
-            .await?;
+            .filter(JobColumn::Id.eq(job_id));
+        q = match claimed_at {
+            Some(t) => q.filter(JobColumn::ClaimedAt.eq(t)),
+            None => q.filter(JobColumn::ClaimedAt.is_null()),
+        };
+        q.exec(&self.db).await?;
         Ok(())
     }
 
-    async fn fail(&self, job_id: i64, reason: &str) -> anyhow::Result<()> {
+    async fn fail(&self, job_id: i64, claimed_at: Option<i64>, reason: &str) -> anyhow::Result<()> {
         let now = now_millis();
-        JobEntity::update_many()
+        let mut q = JobEntity::update_many()
             .col_expr(JobColumn::Status, Expr::value("failed"))
+            .col_expr(JobColumn::ClaimedAt, Expr::value(Option::<i64>::None))
             .col_expr(JobColumn::UpdatedAt, Expr::value(now))
-            .filter(JobColumn::Id.eq(job_id))
-            .exec(&self.db)
-            .await?;
+            .filter(JobColumn::Id.eq(job_id));
+        q = match claimed_at {
+            Some(t) => q.filter(JobColumn::ClaimedAt.eq(t)),
+            None => q.filter(JobColumn::ClaimedAt.is_null()),
+        };
+        q.exec(&self.db).await?;
         tracing::warn!(job_id, reason, "job 已标记失败");
         Ok(())
     }
 
     async fn reclaim_stale(&self, older_than_ms: i64) -> anyhow::Result<u64> {
         let cutoff = now_millis() - older_than_ms;
+        // 判活信号（2026-12-30 事故修复）：同项目 run 每轮 persist 都会刷新 updated_at，
+        // 近期有 run 活动即视为活跃 job 不回收——修复"claimed_at 一次性写入，任何超过
+        // 阈值的 run 都被误判僵尸回收"导致的同项目并发重复 run。worker 真崩溃时 run
+        // 停更，超过阈值照常回收，崩溃恢复语义不变。cutoff 为 i64 字面量内插，无绑定
+        // 参数，规避语句缓存的 08P01 陷阱
+        let liveness = format!(
+            "NOT EXISTS (SELECT 1 FROM agent_runs r \
+             WHERE r.project_id = agent_run_jobs.project_id AND r.updated_at > {cutoff})"
+        );
         let res = JobEntity::update_many()
             .col_expr(JobColumn::Status, Expr::value("pending"))
             .col_expr(JobColumn::ClaimedAt, Expr::value(Option::<i64>::None))
             .col_expr(JobColumn::UpdatedAt, Expr::value(now_millis()))
             .filter(JobColumn::Status.eq(models::agent_run_job::JobStatus::Claimed))
             .filter(JobColumn::ClaimedAt.lt(cutoff))
+            .filter(Expr::cust(liveness))
             .exec(&self.db)
             .await?;
         if res.rows_affected > 0 {

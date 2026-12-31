@@ -5,19 +5,19 @@
 
 use std::sync::Arc;
 
+use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use axum::Router;
 use sea_orm::{ActiveModelTrait, Set};
 use serde_json::json;
 use tower::ServiceExt;
 
-use crate::gateway::{build_router, AppState};
-use crate::shared::models::baseline::{ActiveModel as BaselineActive, BaselineStatus};
+use crate::gateway::{AppState, build_router};
 use crate::shared::models::base::{next_id, now_millis};
+use crate::shared::models::baseline::{ActiveModel as BaselineActive, BaselineStatus};
 use crate::shared::models::project::ActiveModel as ProjActive;
 use crate::shared::queue::JobQueue;
-use crate::test::common::{connect_test_db, MockQueue};
+use crate::test::common::{MockQueue, connect_test_db};
 
 fn app(db: sea_orm::DatabaseConnection) -> Router {
     build_router(AppState {
@@ -31,7 +31,9 @@ fn app(db: sea_orm::DatabaseConnection) -> Router {
 
 #[tokio::test]
 async fn baseline_list_and_detail() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let now = now_millis();
     let project_id = next_id();
     ProjActive {
@@ -93,7 +95,9 @@ async fn baseline_list_and_detail() {
         .clone()
         .oneshot(
             Request::builder()
-                .uri(format!("/api/projects/{project_id}/baselines/{baseline_id}"))
+                .uri(format!(
+                    "/api/projects/{project_id}/baselines/{baseline_id}"
+                ))
                 .body(Body::empty())
                 .expect("请求"),
         )

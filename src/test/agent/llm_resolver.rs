@@ -8,7 +8,12 @@ use crate::shared::models::{llm_model, llm_provider};
 use crate::test::common::connect_test_db;
 
 /// 插入一条 provider（默认 enabled）
-async fn insert_provider(db: &sea_orm::DatabaseConnection, name: &str, adapter: &str, key: &str) -> i64 {
+async fn insert_provider(
+    db: &sea_orm::DatabaseConnection,
+    name: &str,
+    adapter: &str,
+    key: &str,
+) -> i64 {
     let now = now_millis();
     llm_provider::ActiveModel {
         id: Set(next_id()),
@@ -52,7 +57,9 @@ async fn insert_model(
 
 #[tokio::test]
 async fn resolve_default_prefers_is_default_row() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let pid = insert_provider(&db, "p1", "openai", "sk-1").await;
     insert_model(&db, "m-first", pid, false).await;
     insert_model(&db, "m-default", pid, true).await;
@@ -64,7 +71,9 @@ async fn resolve_default_prefers_is_default_row() {
 
 #[tokio::test]
 async fn resolve_by_name_uses_named_provider() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let pid = insert_provider(&db, "p1", "openai", "sk-1").await;
     let _pid2 = insert_provider(&db, "p2", "deepseek", "sk-2").await;
     insert_model(&db, "m-a", pid, false).await;
@@ -78,7 +87,9 @@ async fn resolve_by_name_uses_named_provider() {
 
 #[tokio::test]
 async fn resolve_unknown_model_fails() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let resolver = LlmResolver::new(&db);
     let err = match resolver.resolve(Some("p1"), Some("nope")).await {
         Err(e) => e,
@@ -89,7 +100,9 @@ async fn resolve_unknown_model_fails() {
 
 #[tokio::test]
 async fn resolve_empty_tables_fails_with_hint() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let resolver = LlmResolver::new(&db);
     let err = match resolver.resolve(None, None).await {
         Err(e) => e,
@@ -100,7 +113,9 @@ async fn resolve_empty_tables_fails_with_hint() {
 
 #[tokio::test]
 async fn resolve_disabled_model_fails() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let pid = insert_provider(&db, "p1", "openai", "sk-1").await;
     let mid = insert_model(&db, "m-off", pid, true).await;
     let now = now_millis();
@@ -124,7 +139,9 @@ async fn resolve_disabled_model_fails() {
 
 #[tokio::test]
 async fn resolve_without_key_fails() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let now = now_millis();
     let pid = llm_provider::ActiveModel {
         id: Set(next_id()),

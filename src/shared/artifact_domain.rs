@@ -8,10 +8,12 @@
 //! fs 搬运不参与 DB 事务，顺序定为"先搬运后入库"——搬运成功入库失败会留下
 //! 孤儿文件（可接受，下次覆盖自愈）；入库成功而搬运失败不可能发生（先搬后写）。
 
-use sea_orm::{ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder, Set};
+use sea_orm::{
+    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder, Set,
+};
 
 use crate::shared::baseline_domain::{self, BaselineError};
-use crate::shared::events::{notify_event, RunEvent, EV_ARTIFACT_UPDATED};
+use crate::shared::events::{EV_ARTIFACT_UPDATED, RunEvent, notify_event};
 use crate::shared::models::artifact::{self, ActiveModel as ArtifactActive, ArtifactType};
 use crate::shared::models::base::{next_id, now_millis};
 use crate::shared::models::baseline::{self, BaselineStatus};
@@ -50,7 +52,10 @@ pub struct RegisterInput {
 /// 源文件扩展名提取（仅取最后一段，白名单化：小写字母数字，长度 ≤ 12）。
 /// 非法/缺失返回 None——扩展名拼进目标路径前必须清洗，防 `../` 借扩展名注入。
 fn sanitized_ext(source_rel_path: &str) -> Option<String> {
-    let name = source_rel_path.rsplit('/').next().unwrap_or(source_rel_path);
+    let name = source_rel_path
+        .rsplit('/')
+        .next()
+        .unwrap_or(source_rel_path);
     let ext = name.rsplit_once('.').map(|(_, e)| e)?;
     let ext = ext.to_ascii_lowercase();
     if ext.is_empty() || ext.len() > 12 || !ext.chars().all(|c| c.is_ascii_alphanumeric()) {
@@ -71,10 +76,7 @@ fn markdown_title(bytes: &[u8]) -> Option<String> {
             continue;
         }
         let rest = line.strip_prefix('#')?;
-        let title = rest
-            .trim_start_matches('#')
-            .trim_end_matches('#')
-            .trim();
+        let title = rest.trim_start_matches('#').trim_end_matches('#').trim();
         if title.is_empty() {
             return None;
         }
@@ -172,9 +174,7 @@ pub async fn register_artifact(
     // 展示名：md 取文档首个标题（AI 生成的真实标题，避免同类型产物同名），
     // 摘不到回退类型标签；非 md 无法文本摘取，维持类型标签
     let file_name = match ext.as_deref() {
-        Some("md") => {
-            markdown_title(&bytes).unwrap_or_else(|| format!("{}.md", t.as_label()))
-        }
+        Some("md") => markdown_title(&bytes).unwrap_or_else(|| format!("{}.md", t.as_label())),
         Some(e) => format!("{}.{}", t.as_label(), e),
         None => t.as_label().to_string(),
     };
@@ -290,10 +290,8 @@ pub async fn list_artifacts(
         .filter(baseline::Column::Status.is_in([BaselineStatus::Open, BaselineStatus::Sealed]))
         .all(db)
         .await?;
-    let version_of: std::collections::HashMap<i64, i32> = baselines
-        .iter()
-        .map(|b| (b.id, b.version_no))
-        .collect();
+    let version_of: std::collections::HashMap<i64, i32> =
+        baselines.iter().map(|b| (b.id, b.version_no)).collect();
     Ok(rows
         .into_iter()
         .map(|m| {
@@ -363,11 +361,10 @@ async fn sealed_baseline(
 /// 返回搬运文件数；路径校验由 WorkspaceFs resolve 单点拦截穿越。
 async fn move_dir(ws: &WorkspaceFs, src_prefix: &str, dst_prefix: &str) -> anyhow::Result<usize> {
     let src_dir_prefix = format!("{}/", src_prefix.trim_end_matches('/'));
-    let entries = ws
-        .list()
-        .await?
-        .into_iter()
-        .filter(|e| !e.is_dir && (e.path == src_prefix.trim_end_matches('/') || e.path.starts_with(&src_dir_prefix)));
+    let entries = ws.list().await?.into_iter().filter(|e| {
+        !e.is_dir
+            && (e.path == src_prefix.trim_end_matches('/') || e.path.starts_with(&src_dir_prefix))
+    });
     let mut moved = 0usize;
     for e in entries {
         let sub = e.path.strip_prefix(&src_dir_prefix).unwrap_or_default();
@@ -424,16 +421,29 @@ pub async fn register_prototype(
         .list()
         .await?
         .into_iter()
-        .filter(|e| !e.is_dir && (e.path == input.source_dir_rel_path || e.path.starts_with(&format!("{}/", input.source_dir_rel_path.trim_end_matches('/')))))
+        .filter(|e| {
+            !e.is_dir
+                && (e.path == input.source_dir_rel_path
+                    || e.path.starts_with(&format!(
+                        "{}/",
+                        input.source_dir_rel_path.trim_end_matches('/')
+                    )))
+        })
         .count();
     if source_files == 0 {
-        return Err(ArtifactError::SourceMissing(input.source_dir_rel_path.clone()));
+        return Err(ArtifactError::SourceMissing(
+            input.source_dir_rel_path.clone(),
+        ));
     }
 
     // 3. 目标目录：覆盖先清子目录（安全要求而非洁癖）；源目录下的种子目录
     //    （prototype_work/_seeds/）先清掉——种子是开工脚手架，不进原型产物目录
     //    （预览与登记行暴露的应是模型产出页面本身）
-    clear_dir(ws, &format!("{}/_seeds", input.source_dir_rel_path.trim_end_matches('/'))).await?;
+    clear_dir(
+        ws,
+        &format!("{}/_seeds", input.source_dir_rel_path.trim_end_matches('/')),
+    )
+    .await?;
     let target_dir = format!(
         "artifacts/{}/baseline{}",
         ArtifactType::Prototype.as_dir_name(),

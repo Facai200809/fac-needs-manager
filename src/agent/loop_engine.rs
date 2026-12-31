@@ -135,7 +135,11 @@ impl LoopEngine {
     }
 
     /// run 入口：恢复 checkpoint → （Waiting 有决策则重放续跑）→ seed 用户输入 → 主循环
-    pub async fn run(&self, session: &mut Session, user_input: &str) -> anyhow::Result<LoopOutcome> {
+    pub async fn run(
+        &self,
+        session: &mut Session,
+        user_input: &str,
+    ) -> anyhow::Result<LoopOutcome> {
         // 1. checkpoint 恢复（新 run 时 store.load_checkpoint 返回 None）
         if session.restored.is_none()
             && let Some(store) = &self.store
@@ -170,7 +174,9 @@ impl LoopEngine {
                 // 已收口的 run 不再续跑
                 "completed" => {
                     session.run_status = crate::agent::session::RunStatus::Done;
-                    return Ok(LoopOutcome::Completed { text: String::new() });
+                    return Ok(LoopOutcome::Completed {
+                        text: String::new(),
+                    });
                 }
                 _ => {
                     session.run_status = crate::agent::session::RunStatus::Running;
@@ -249,10 +255,15 @@ impl LoopEngine {
             }
 
             let content = match &self.deferred_input {
-                Some(input) => format!("用户暂时忽略了本轮提问（未作答），并发来了新的输入：{input}"),
+                Some(input) => {
+                    format!("用户暂时忽略了本轮提问（未作答），并发来了新的输入：{input}")
+                }
                 None => answer,
             };
-            blocks.push(ContentBlock::tool_result_ok(sc.tool_use_id.clone(), content));
+            blocks.push(ContentBlock::tool_result_ok(
+                sc.tool_use_id.clone(),
+                content,
+            ));
         }
 
         if !blocks.is_empty() {
@@ -357,7 +368,11 @@ impl LoopEngine {
                 blocks.push(ContentBlock::text(text.clone()));
             }
             for tc in &tool_calls {
-                blocks.push(ContentBlock::tool_use(tc.id.clone(), tc.name.clone(), tc.args.clone()));
+                blocks.push(ContentBlock::tool_use(
+                    tc.id.clone(),
+                    tc.name.clone(),
+                    tc.args.clone(),
+                ));
             }
             if !blocks.is_empty() {
                 let msg = Message {
@@ -439,7 +454,10 @@ impl LoopEngine {
                     Some(json!({ "suspendedCalls": suspended })),
                 )
                 .await?;
-                return Ok(LoopOutcome::Suspended { text, suspended_calls: session.suspended_calls.clone() });
+                return Ok(LoopOutcome::Suspended {
+                    text,
+                    suspended_calls: session.suspended_calls.clone(),
+                });
             }
 
             // 工具结果消息（正常执行）
@@ -512,16 +530,17 @@ impl LoopEngine {
                 for (i, (msg, _, _)) in delta.messages.iter().enumerate() {
                     let card = if msg.role == crate::shared::schema::chat::MessageRole::Tool {
                         msg.content.iter().find_map(|b| match b {
-                            ContentBlock::ToolResult { content, is_error: false, .. } => {
-                                crate::shared::interview_domain::parse_card_text(content)
-                            }
+                            ContentBlock::ToolResult {
+                                content,
+                                is_error: false,
+                                ..
+                            } => crate::shared::interview_domain::parse_card_text(content),
                             _ => None,
                         })
                     } else {
                         None
                     };
-                    if let (Some(card), Some(db), Some(&id)) =
-                        (card, self.db.as_ref(), ids.get(i))
+                    if let (Some(card), Some(db), Some(&id)) = (card, self.db.as_ref(), ids.get(i))
                     {
                         // 回填卡行 message_id（失败仅告警：卡已在表，历史分页兜底）
                         if card.id > 0
@@ -534,9 +553,9 @@ impl LoopEngine {
                                 db,
                             )
                             .await
-                            {
-                                tracing::warn!(card_id = card.id, error = %e, "题卡行 message_id 回填失败");
-                            }
+                        {
+                            tracing::warn!(card_id = card.id, error = %e, "题卡行 message_id 回填失败");
+                        }
                         crate::shared::events::notify_event(
                             db,
                             &crate::shared::events::RunEvent {

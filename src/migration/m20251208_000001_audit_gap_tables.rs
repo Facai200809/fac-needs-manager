@@ -21,17 +21,42 @@ impl MigrationTrait for Migration {
                 Table::create()
                     .table(Alias::new("completeness_audits"))
                     .if_not_exists()
-                    .col(ColumnDef::new(Alias::new("id")).big_integer().not_null().primary_key())
-                    .col(ColumnDef::new(Alias::new("project_id")).big_integer().not_null())
-                    .col(ColumnDef::new(Alias::new("baseline_id")).big_integer().null())
-                    .col(ColumnDef::new(Alias::new("run_id")).big_integer().not_null())
+                    .col(
+                        ColumnDef::new(Alias::new("id"))
+                            .big_integer()
+                            .not_null()
+                            .primary_key(),
+                    )
+                    .col(
+                        ColumnDef::new(Alias::new("project_id"))
+                            .big_integer()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(Alias::new("baseline_id"))
+                            .big_integer()
+                            .null(),
+                    )
+                    .col(
+                        ColumnDef::new(Alias::new("run_id"))
+                            .big_integer()
+                            .not_null(),
+                    )
                     .col(ColumnDef::new(Alias::new("batch")).integer().not_null())
                     .col(ColumnDef::new(Alias::new("turn")).integer().not_null())
                     .col(ColumnDef::new(Alias::new("dimensions")).json().not_null())
-                    .col(ColumnDef::new(Alias::new("closed_count")).integer().not_null())
+                    .col(
+                        ColumnDef::new(Alias::new("closed_count"))
+                            .integer()
+                            .not_null(),
+                    )
                     .col(ColumnDef::new(Alias::new("summary")).text().null())
                     .col(ColumnDef::new(Alias::new("status")).text().not_null())
-                    .col(ColumnDef::new(Alias::new("created_at")).big_integer().not_null())
+                    .col(
+                        ColumnDef::new(Alias::new("created_at"))
+                            .big_integer()
+                            .not_null(),
+                    )
                     .to_owned(),
             )
             .await?;
@@ -64,16 +89,37 @@ impl MigrationTrait for Migration {
                 Table::create()
                     .table(Alias::new("gap_items"))
                     .if_not_exists()
-                    .col(ColumnDef::new(Alias::new("id")).big_integer().not_null().primary_key())
-                    .col(ColumnDef::new(Alias::new("project_id")).big_integer().not_null())
-                    .col(ColumnDef::new(Alias::new("baseline_id")).big_integer().null())
-                    .col(ColumnDef::new(Alias::new("audit_id")).big_integer().not_null())
+                    .col(
+                        ColumnDef::new(Alias::new("id"))
+                            .big_integer()
+                            .not_null()
+                            .primary_key(),
+                    )
+                    .col(
+                        ColumnDef::new(Alias::new("project_id"))
+                            .big_integer()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(Alias::new("baseline_id"))
+                            .big_integer()
+                            .null(),
+                    )
+                    .col(
+                        ColumnDef::new(Alias::new("audit_id"))
+                            .big_integer()
+                            .not_null(),
+                    )
                     .col(ColumnDef::new(Alias::new("dimension")).text().not_null())
                     .col(ColumnDef::new(Alias::new("description")).text().not_null())
                     .col(ColumnDef::new(Alias::new("suggestion")).text().not_null())
                     .col(ColumnDef::new(Alias::new("status")).text().not_null())
                     .col(ColumnDef::new(Alias::new("close_note")).text().null())
-                    .col(ColumnDef::new(Alias::new("created_at")).big_integer().not_null())
+                    .col(
+                        ColumnDef::new(Alias::new("created_at"))
+                            .big_integer()
+                            .not_null(),
+                    )
                     .col(ColumnDef::new(Alias::new("closed_at")).big_integer().null())
                     .to_owned(),
             )

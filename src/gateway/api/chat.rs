@@ -1,10 +1,10 @@
 //! chat API：发消息（落库 + 入队 Start/Resume）· 消息历史
 
+use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::Json;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, QueryOrder, Set};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::gateway::AppState;
 use crate::shared::models::agent_run;
@@ -167,16 +167,13 @@ pub(crate) fn build_decisions(
         let own: Vec<Value> = question_keys_of(sc)
             .iter()
             .filter_map(|key| {
-                answers
-                    .iter()
-                    .find(|(k, _)| k == key)
-                    .map(|(k, a)| {
-                        json!({
-                            "questionId": k,
-                            "answer": a.clone().unwrap_or_else(|| "（用户跳过）".to_string()),
-                            "roundId": round_id,
-                        })
+                answers.iter().find(|(k, _)| k == key).map(|(k, a)| {
+                    json!({
+                        "questionId": k,
+                        "answer": a.clone().unwrap_or_else(|| "（用户跳过）".to_string()),
+                        "roundId": round_id,
                     })
+                })
             })
             .collect();
         let value = if own.is_empty() {
@@ -264,5 +261,8 @@ async fn latest_run(
 }
 
 fn internal_error(e: impl std::fmt::Display) -> (StatusCode, String) {
-    (StatusCode::INTERNAL_SERVER_ERROR, format!("服务内部错误: {e}"))
+    (
+        StatusCode::INTERNAL_SERVER_ERROR,
+        format!("服务内部错误: {e}"),
+    )
 }

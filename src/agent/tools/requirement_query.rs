@@ -4,7 +4,7 @@
 //! 列表 scope = active 基线条目集（领域服务透传，工具侧零业务逻辑）。
 
 use async_trait::async_trait;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::shared::models::requirement::RequirementStatus;
 use crate::shared::requirement_domain;
@@ -69,7 +69,7 @@ impl Tool for RequirementQuery {
                 Err(_) => {
                     return ToolResult::error(format!(
                         "未知 status: {s}（可选 drafted/confirmed/baselined）"
-                    ))
+                    ));
                 }
             },
         };

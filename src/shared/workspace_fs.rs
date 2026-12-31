@@ -73,7 +73,9 @@ impl WorkspaceFs {
     pub async fn prepare(&self) -> anyhow::Result<()> {
         tokio::fs::create_dir_all(&self.project_root)
             .await
-            .map_err(|e| anyhow::anyhow!("创建工作空间失败 {}/: {e}", self.project_root.display()))?;
+            .map_err(|e| {
+                anyhow::anyhow!("创建工作空间失败 {}/: {e}", self.project_root.display())
+            })?;
         Ok(())
     }
 

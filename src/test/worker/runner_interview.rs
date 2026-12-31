@@ -10,7 +10,7 @@ use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
 use serde_json::json;
 
 use crate::shared::interview_domain::{
-    render_fragment_turn, QuestionCard, QuestionCardStatus, QUESTION_CARD_KIND,
+    QUESTION_CARD_KIND, QuestionCard, QuestionCardStatus, render_fragment_turn,
 };
 use crate::shared::models::base::{next_id, now_millis};
 use crate::shared::models::chat_message::{
@@ -21,17 +21,19 @@ use crate::shared::models::meeting_fragment::{
 };
 use crate::shared::models::project::{ActiveModel as ProjActive, Entity as ProjEntity};
 use crate::shared::schema::chat::{ContentBlock, Message};
-use crate::test::common::{connect_test_db, test_cfg, test_resolver, MockQueue};
+use crate::test::common::{MockQueue, connect_test_db, test_cfg, test_resolver};
 use crate::worker::runner::{
-    apply_calibrated_render, build_session, compact_interview_history, ensure_speaker_calibration,
-    WorkerDeps,
+    WorkerDeps, apply_calibrated_render, build_session, compact_interview_history,
+    ensure_speaker_calibration,
 };
 
 /// interview 模式装配：访谈提示词 + 短轮次预算；digest 通道承载未闭合题卡摘要
 /// （闭合机制修订：引导 interview_answer 闭合），审计 digest 短路
 #[tokio::test]
 async fn build_session_routes_interview_mode() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let deps = deps_for(&db).await;
     let session = build_session(
         &deps,
@@ -41,7 +43,12 @@ async fn build_session_routes_interview_mode() {
         Some("【未闭合题卡】\n- （cardId=1）待问问题".to_string()),
         Some("审计摘要（interview 模式应被短路）".to_string()),
     );
-    assert!(session.config.system_prompt.starts_with("你是 FDE 现场访谈助手"));
+    assert!(
+        session
+            .config
+            .system_prompt
+            .starts_with("你是 FDE 现场访谈助手")
+    );
     assert!(
         session.config.system_prompt.contains("【未闭合题卡】")
             && session.config.system_prompt.contains("interview_answer"),
@@ -51,16 +58,33 @@ async fn build_session_routes_interview_mode() {
         !session.config.system_prompt.contains("审计摘要"),
         "interview 模式不注入审计 digest"
     );
-    assert_eq!(session.budget.max_turns, 6, "interview 短轮次预算（interview-max-turns 默认 6）");
+    assert_eq!(
+        session.budget.max_turns, 6,
+        "interview 短轮次预算（interview-max-turns 默认 6）"
+    );
 }
 
 /// questionnaire 模式装配：既有提示词与 24 轮预算零改动
 #[tokio::test]
 async fn build_session_questionnaire_mode_unchanged() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let deps = deps_for(&db).await;
-    let session = build_session(&deps, 1, crate::shared::interview_domain::MODE_QUESTIONNAIRE, 1, None, None);
-    assert!(session.config.system_prompt.starts_with("你是 FDE 需求管理助手"));
+    let session = build_session(
+        &deps,
+        1,
+        crate::shared::interview_domain::MODE_QUESTIONNAIRE,
+        1,
+        None,
+        None,
+    );
+    assert!(
+        session
+            .config
+            .system_prompt
+            .starts_with("你是 FDE 需求管理助手")
+    );
     assert_eq!(session.budget.max_turns, 24);
 }
 
@@ -71,11 +95,19 @@ fn history(n: usize) -> Vec<Message> {
     (0..n)
         .map(|i| {
             if i % 3 == 0 {
-                Message::user(format!("【访谈片段 seq={}】[fragment:{}]\n客户：内容{i}", i + 1, i + 1))
+                Message::user(format!(
+                    "【访谈片段 seq={}】[fragment:{}]\n客户：内容{i}",
+                    i + 1,
+                    i + 1
+                ))
             } else if i % 3 == 1 {
                 Message {
                     role: crate::shared::schema::chat::MessageRole::Assistant,
-                    content: vec![ContentBlock::tool_use(format!("call-{i}"), "interview_question", json!({}))],
+                    content: vec![ContentBlock::tool_use(
+                        format!("call-{i}"),
+                        "interview_question",
+                        json!({}),
+                    )],
                     batch: Some(1),
                     turn: Some(1),
                 }
@@ -100,9 +132,17 @@ fn compact_folds_head_fragment_messages() {
         .filter(|m| m.role == crate::shared::schema::chat::MessageRole::Tool)
         .count();
     compact_interview_history(&mut messages, 20);
-    assert_eq!(messages.len(), 27, "头部 10 条中 4 条片段折叠为 1 条汇总（30-4+1）");
+    assert_eq!(
+        messages.len(),
+        27,
+        "头部 10 条中 4 条片段折叠为 1 条汇总（30-4+1）"
+    );
     let summary = &messages[0];
-    assert!(summary.text().contains("4 条访谈片段已省略"), "折叠计数正确：{}", summary.text());
+    assert!(
+        summary.text().contains("4 条访谈片段已省略"),
+        "折叠计数正确：{}",
+        summary.text()
+    );
     assert!(summary.text().contains("requirement_query"));
     // ToolUse/ToolResult 对未受折叠影响（DeepSeek 配对校验生命线）
     let tool_msgs = messages
@@ -151,10 +191,18 @@ fn compact_multi_card_run_keeps_tool_pairs() {
     let tool_ids = ["call-a", "call-b", "call-c", "call-d", "call-e"];
     let mut messages: Vec<Message> = Vec::new();
     for (i, id) in tool_ids.iter().enumerate() {
-        messages.push(Message::user(format!("【访谈片段 seq={}】[fragment:{}]\n客户：片段{i}", i + 1, i + 1)));
+        messages.push(Message::user(format!(
+            "【访谈片段 seq={}】[fragment:{}]\n客户：片段{i}",
+            i + 1,
+            i + 1
+        )));
         messages.push(Message {
             role: crate::shared::schema::chat::MessageRole::Assistant,
-            content: vec![ContentBlock::tool_use(id.to_string(), "interview_question", json!({}))],
+            content: vec![ContentBlock::tool_use(
+                id.to_string(),
+                "interview_question",
+                json!({}),
+            )],
             batch: Some(1),
             turn: Some(1),
         });
@@ -165,7 +213,9 @@ fn compact_multi_card_run_keeps_tool_pairs() {
             turn: Some(1),
         });
     }
-    messages.push(Message::user("【访谈片段 seq=9】[fragment:9]\n客户：尾巴片段"));
+    messages.push(Message::user(
+        "【访谈片段 seq=9】[fragment:9]\n客户：尾巴片段",
+    ));
     compact_interview_history(&mut messages, 4);
 
     // 折叠只动片段消息，5 对 tool_use/tool_result 全部保留且一一配对
@@ -188,7 +238,10 @@ fn compact_multi_card_run_keeps_tool_pairs() {
     assert_eq!(use_ids.len(), tool_ids.len(), "全部 ToolUse 保留");
     assert_eq!(result_ids.len(), tool_ids.len(), "全部 ToolResult 保留");
     for id in tool_ids {
-        assert!(use_ids.iter().any(|u| u == id) && result_ids.iter().any(|r| r == id), "配对完整: {id}");
+        assert!(
+            use_ids.iter().any(|u| u == id) && result_ids.iter().any(|r| r == id),
+            "配对完整: {id}"
+        );
     }
 }
 
@@ -200,7 +253,9 @@ async fn deps_for(db: &sea_orm::DatabaseConnection) -> WorkerDeps {
     WorkerDeps {
         db: db.clone(),
         queue: Arc::new(MockQueue::new()),
-        cfg: test_cfg(std::env::temp_dir().join(format!("fde-runner-interview-{}", std::process::id()))),
+        cfg: test_cfg(
+            std::env::temp_dir().join(format!("fde-runner-interview-{}", std::process::id())),
+        ),
         llm: test_resolver(db, mock).await,
     }
 }
@@ -297,7 +352,9 @@ async fn seed_fragment(db: &sea_orm::DatabaseConnection, project_id: i64, seq: i
 /// 校准全链：无映射 → 题卡对照命中 → speaker_map 落库 + 用户消息渲染回填
 #[tokio::test]
 async fn calibration_writes_map_and_renders_message() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let deps = deps_for(&db).await;
     let project_id = seed_interview_project(&db).await;
     seed_ask_card(&db, project_id, "这个系统的月产量数据是由谁统计的呢？").await;
@@ -356,7 +413,12 @@ async fn calibration_writes_map_and_renders_message() {
         .await
         .expect("查消息")
         .unwrap_or_else(|| panic!("用户消息存在"));
-    let text = msg.content.get(0).and_then(|b| b.get("text")).and_then(|t| t.as_str()).unwrap_or_default();
+    let text = msg
+        .content
+        .get(0)
+        .and_then(|b| b.get("text"))
+        .and_then(|t| t.as_str())
+        .unwrap_or_default();
     assert_eq!(text, rendered);
     assert!(text.contains("客户经理(FDE)："), "校准标签已进消息文本");
 }
@@ -364,7 +426,9 @@ async fn calibration_writes_map_and_renders_message() {
 /// 未出过题卡（首片段）→ 校准返回 None 不写库
 #[tokio::test]
 async fn calibration_skips_without_card() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let deps = deps_for(&db).await;
     let project_id = seed_interview_project(&db).await;
     let fragment_id = seed_fragment(&db, project_id, 1).await;

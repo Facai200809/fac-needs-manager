@@ -6,9 +6,9 @@ pub mod sse;
 
 use std::sync::Arc;
 
+use axum::Router;
 use axum::middleware;
 use axum::routing::{get, post};
-use axum::Router;
 use sea_orm::DatabaseConnection;
 
 use crate::shared::config::AppConfig;
@@ -29,13 +29,32 @@ pub fn build_router(state: AppState) -> Router {
     // 条目级答卷提交（与前端同 handler 同收口点，零包装）
     let mobile = Router::new()
         .route("/projects", get(api::projects::list_projects))
-        .route("/projects/{id}/meeting/transcript", post(api::meeting::ingest_transcript))
-        .route("/projects/{id}/interview/report", post(api::interview::ingest_report))
-        .route("/projects/{id}/interview/recording", post(api::interview::upload_recording)
-            .layer(axum::extract::DefaultBodyLimit::max(api::interview::RECORDING_CHUNK_MAX_BYTES)))
-        .route("/projects/{id}/interview/questions", get(api::interview::list_question_cards))
-        .route("/projects/{id}/stream/questionnaires", get(sse::questionnaire_stream))
-        .route("/projects/{id}/stream/questions", get(sse::question_card_stream))
+        .route(
+            "/projects/{id}/meeting/transcript",
+            post(api::meeting::ingest_transcript),
+        )
+        .route(
+            "/projects/{id}/interview/report",
+            post(api::interview::ingest_report),
+        )
+        .route(
+            "/projects/{id}/interview/recording",
+            post(api::interview::upload_recording).layer(axum::extract::DefaultBodyLimit::max(
+                api::interview::RECORDING_CHUNK_MAX_BYTES,
+            )),
+        )
+        .route(
+            "/projects/{id}/interview/questions",
+            get(api::interview::list_question_cards),
+        )
+        .route(
+            "/projects/{id}/stream/questionnaires",
+            get(sse::questionnaire_stream),
+        )
+        .route(
+            "/projects/{id}/stream/questions",
+            get(sse::question_card_stream),
+        )
         .route(
             "/projects/{id}/questionnaires/{round_id}/submit",
             post(api::questionnaire::submit_answers),
@@ -45,14 +64,20 @@ pub fn build_router(state: AppState) -> Router {
             auth::require_api_token,
         ));
     Router::new()
-        .route("/api/projects", post(api::projects::create_project).get(api::projects::list_projects))
+        .route(
+            "/api/projects",
+            post(api::projects::create_project).get(api::projects::list_projects),
+        )
         .route(
             "/api/projects/{id}",
             get(api::projects::get_project)
                 .put(api::projects::update_project)
                 .delete(api::projects::delete_project),
         )
-        .route("/api/projects/{id}/chat", post(api::chat::post_chat).get(api::chat::list_chat))
+        .route(
+            "/api/projects/{id}/chat",
+            post(api::chat::post_chat).get(api::chat::list_chat),
+        )
         .route(
             "/api/projects/{id}/questionnaires",
             get(api::questionnaire::list_questionnaires),
@@ -65,7 +90,10 @@ pub fn build_router(state: AppState) -> Router {
             "/api/projects/{id}/questionnaires/{round_id}/submit",
             post(api::questionnaire::submit_answers),
         )
-        .route("/api/projects/{id}/requirements", get(api::requirements::list_requirements))
+        .route(
+            "/api/projects/{id}/requirements",
+            get(api::requirements::list_requirements),
+        )
         .route(
             "/api/projects/{id}/requirements/{rid}/confirm",
             post(api::requirements::confirm_requirement),
@@ -82,10 +110,7 @@ pub fn build_router(state: AppState) -> Router {
             "/api/projects/{id}/artifacts",
             get(api::artifacts::list_artifacts),
         )
-        .route(
-            "/api/projects/{id}/audits",
-            get(api::audits::list_audits),
-        )
+        .route("/api/projects/{id}/audits", get(api::audits::list_audits))
         .route(
             "/api/projects/{id}/audits/{aid}",
             get(api::audits::get_audit),
@@ -110,7 +135,10 @@ pub fn build_router(state: AppState) -> Router {
             "/api/projects/{id}/requirements/{rid}",
             get(api::requirements::get_requirement),
         )
-        .route("/api/projects/{id}/baselines", get(api::baselines::list_baselines))
+        .route(
+            "/api/projects/{id}/baselines",
+            get(api::baselines::list_baselines),
+        )
         .route(
             "/api/projects/{id}/baselines/active",
             get(api::baselines::get_active_baseline),
@@ -130,19 +158,30 @@ pub fn build_router(state: AppState) -> Router {
             "/api/projects/{id}/interview/questions",
             get(api::interview::list_question_cards),
         )
-        .route("/api/projects/{id}/stream/questions", get(sse::question_card_stream))
-        .route("/api/llm/providers", get(api::llm::list_providers).post(api::llm::create_provider))
+        .route(
+            "/api/projects/{id}/stream/questions",
+            get(sse::question_card_stream),
+        )
+        .route(
+            "/api/llm/providers",
+            get(api::llm::list_providers).post(api::llm::create_provider),
+        )
         .route(
             "/api/llm/providers/{name}",
-            axum::routing::put(api::llm::update_provider)
-                .delete(api::llm::delete_provider),
+            axum::routing::put(api::llm::update_provider).delete(api::llm::delete_provider),
         )
-        .route("/api/llm/models", get(api::llm::list_models).post(api::llm::create_model))
+        .route(
+            "/api/llm/models",
+            get(api::llm::list_models).post(api::llm::create_model),
+        )
         .route(
             "/api/llm/models/{name}",
             axum::routing::put(api::llm::update_model).delete(api::llm::delete_model),
         )
-        .route("/api/llm/probe-models", axum::routing::post(api::llm::probe_models))
+        .route(
+            "/api/llm/probe-models",
+            axum::routing::post(api::llm::probe_models),
+        )
         .nest("/api/mobile", mobile)
         .with_state(state)
 }

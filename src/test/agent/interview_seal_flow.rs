@@ -13,7 +13,7 @@ use crate::agent::tools::{ToolContext, ToolRegistry};
 use crate::test::agent::baseline_tools::{
     audit_text_all_closed, register_all_artifacts, seed_gate_req, seed_submitted_seal_round,
 };
-use crate::test::common::{connect_test_db, step_text, MockProvider};
+use crate::test::common::{MockProvider, connect_test_db, step_text};
 
 /// interview registry 挂载断言：ask_user + baseline_seal 全模式统一挂载；
 /// artifact_registry 补挂（ADR-019 决策 1 修订 2026-12-15），开周期类仍不挂
@@ -21,13 +21,19 @@ use crate::test::common::{connect_test_db, step_text, MockProvider};
 fn interview_registry_mounts_ask_user_and_baseline_seal() {
     let reg = ToolRegistry::interview();
     assert!(reg.get("ask_user").is_some(), "interview 应挂 ask_user");
-    assert!(reg.get("baseline_seal").is_some(), "interview 应挂 baseline_seal");
+    assert!(
+        reg.get("baseline_seal").is_some(),
+        "interview 应挂 baseline_seal"
+    );
     assert!(reg.get("interview_question").is_some());
     assert!(reg.get("interview_answer").is_some());
     assert!(reg.get("requirement_write").is_some());
     assert!(reg.get("requirement_query").is_some());
     assert!(reg.get("workspace_files").is_some());
-    assert!(reg.get("artifact_registry").is_some(), "产物登记应挂载（seal 产物守卫前置）");
+    assert!(
+        reg.get("artifact_registry").is_some(),
+        "产物登记应挂载（seal 产物守卫前置）"
+    );
     assert!(reg.get("baseline_create").is_none(), "开周期不是模型权");
     assert!(reg.get("baseline_query").is_none());
 }
@@ -36,7 +42,9 @@ fn interview_registry_mounts_ask_user_and_baseline_seal() {
 /// baseline_seal（interview registry）内联审计全闭合 → 基线定稿
 #[tokio::test]
 async fn interview_mode_seal_full_chain_via_conversation_tools() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = crate::shared::models::base::next_id();
     let baseline = crate::shared::baseline_domain::ensure_initial_baseline(&*db, project_id)
         .await
@@ -53,7 +61,9 @@ async fn interview_mode_seal_full_chain_via_conversation_tools() {
     // ctx 带 mock 审计者（audit_text_all_closed 证据 = 真实条目 id）
     let llm = crate::test::common::test_resolver(
         &db,
-        Arc::new(MockProvider::new(vec![step_text(&audit_text_all_closed(vec![r1]))])),
+        Arc::new(MockProvider::new(vec![step_text(&audit_text_all_closed(
+            vec![r1],
+        ))])),
     )
     .await;
     let ctx = ToolContext {
@@ -92,13 +102,20 @@ async fn interview_mode_seal_full_chain_via_conversation_tools() {
         .call(json!({}), &ctx)
         .await;
     assert!(!res.is_error, "interview 模式闭合应成功：{}", res.content);
-    assert!(res.content.contains("基线已定稿"), "定稿文案：{}", res.content);
+    assert!(
+        res.content.contains("基线已定稿"),
+        "定稿文案：{}",
+        res.content
+    );
 
     let b = crate::shared::models::baseline::Entity::find_by_id(baseline.id)
         .one(&*db)
         .await
         .expect("查基线")
         .expect("存在");
-    assert_eq!(b.status, crate::shared::models::baseline::BaselineStatus::Sealed);
+    assert_eq!(
+        b.status,
+        crate::shared::models::baseline::BaselineStatus::Sealed
+    );
     std::fs::remove_dir_all(&ws_root).ok();
 }

@@ -10,7 +10,7 @@ use tracing_subscriber::EnvFilter;
 
 use fde_needs_manager::gateway::{self, AppState};
 use fde_needs_manager::migration::Migrator;
-use fde_needs_manager::shared::config::{pg_url_without_stmt_cache, AppConfig};
+use fde_needs_manager::shared::config::{AppConfig, pg_url_without_stmt_cache};
 use fde_needs_manager::shared::models::base::init_snowflake;
 use fde_needs_manager::shared::queue::pg_queue;
 

@@ -17,12 +17,16 @@ use serde_json::json;
 use crate::shared::models::agent_run::Column as RunColumn;
 use crate::shared::models::agent_run_job::JobKind;
 use crate::shared::models::questionnaire_item::{Column as ItemColumn, Entity as ItemEntity};
-use crate::shared::models::questionnaire_round::{Column as RoundColumn, Entity as RoundEntity, RoundStatus};
-use crate::shared::queue::{JobQueue, NewJob};
-use crate::test::common::{connect_test_db, step_ask_user, step_text, MockProvider, MockQueue};
-use crate::worker::questionnaire::{ensure_rounds_on_suspend, SuspendContext, SuspendSnapshot, QuestionDraft};
 use crate::shared::models::questionnaire_round::RoundPurpose;
-use crate::worker::runner::{run_one, WorkerDeps};
+use crate::shared::models::questionnaire_round::{
+    Column as RoundColumn, Entity as RoundEntity, RoundStatus,
+};
+use crate::shared::queue::{JobQueue, NewJob};
+use crate::test::common::{MockProvider, MockQueue, connect_test_db, step_ask_user, step_text};
+use crate::worker::questionnaire::{
+    QuestionDraft, SuspendContext, SuspendSnapshot, ensure_rounds_on_suspend,
+};
+use crate::worker::runner::{WorkerDeps, run_one};
 
 /// 装配测试 worker 依赖
 async fn deps(
@@ -51,7 +55,9 @@ async fn mixed_tool_suspend_keeps_completed_results_in_checkpoint() {
     use crate::shared::models::chat_message::MessageRole;
     use crate::shared::schema::chat::ToolCall;
 
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let ws = std::env::temp_dir().join(format!("fde-q-mixed-{}", std::process::id()));
     let project_id = 997_004;
     let queue = Arc::new(MockQueue::new());
@@ -74,7 +80,10 @@ async fn mixed_tool_suspend_keeps_completed_results_in_checkpoint() {
             completion_tokens: 10,
         },
     ];
-    let provider = Arc::new(MockProvider::new(vec![mixed_step, step_text("已记录部署环境")]));
+    let provider = Arc::new(MockProvider::new(vec![
+        mixed_step,
+        step_text("已记录部署环境"),
+    ]));
     let d = deps(&db, &queue, provider).await;
 
     let job = queue
@@ -160,7 +169,9 @@ async fn mixed_tool_suspend_keeps_completed_results_in_checkpoint() {
 /// 挂起路径：Start job → ask_user 挂起 → 问卷出卷落库 + job 正常收口
 #[tokio::test]
 async fn suspend_creates_questionnaire_before_complete() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let ws = std::env::temp_dir().join(format!("fde-q-suspend-{}", std::process::id()));
     let project_id = 997_001;
     let queue = Arc::new(MockQueue::new());
@@ -204,8 +215,7 @@ async fn suspend_creates_questionnaire_before_complete() {
         .expect("查询题目");
     assert_eq!(items.len(), 1, "step_ask_user 单题");
     assert_eq!(
-        items[0].question_key,
-        "call-1-0",
+        items[0].question_key, "call-1-0",
         "question_id 缺省回退\"调用 id-下标\"（跨调用不碰撞）"
     );
 
@@ -225,11 +235,18 @@ async fn suspend_creates_questionnaire_before_complete() {
     }];
     ensure_rounds_on_suspend(
         &db,
-        SuspendContext { project_id, run_id: run.id, batch: run.batch, turn: None, summary: None, purpose: RoundPurpose::Ask },
+        SuspendContext {
+            project_id,
+            run_id: run.id,
+            batch: run.batch,
+            turn: None,
+            summary: None,
+            purpose: RoundPurpose::Ask,
+        },
         &snapshots,
     )
-        .await
-        .expect("重放出卷");
+    .await
+    .expect("重放出卷");
     let rounds = RoundEntity::find()
         .filter(RoundColumn::RunId.eq(run.id))
         .all(&*db)
@@ -243,7 +260,9 @@ async fn suspend_creates_questionnaire_before_complete() {
 /// 恢复续跑路径：答满提交 → Resume → tool_result 注入全部答案（零丢失）→ 收口不动问卷
 #[tokio::test]
 async fn resume_injects_all_answers_into_tool_result() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let ws = std::env::temp_dir().join(format!("fde-q-inject-{}", std::process::id()));
     let project_id = 997_002;
     let queue = Arc::new(MockQueue::new());
@@ -336,7 +355,8 @@ async fn resume_injects_all_answers_into_tool_result() {
     run_one(&d, job.clone()).await.expect("run_one");
 
     // G6 零丢失：重放的决策答案落为 tool 消息（含 skip 题的跳过语义）
-    let msgs = crate::shared::models::chat_message::Entity::find()        .filter(crate::shared::models::chat_message::Column::ProjectId.eq(project_id))
+    let msgs = crate::shared::models::chat_message::Entity::find()
+        .filter(crate::shared::models::chat_message::Column::ProjectId.eq(project_id))
         .all(&*db)
         .await
         .expect("查询消息");
@@ -346,7 +366,10 @@ async fn resume_injects_all_answers_into_tool_result() {
         .collect();
     assert_eq!(tool_msgs.len(), 1);
     let content = tool_msgs[0].content.to_string();
-    assert!(content.contains("政务云"), "答案进入 tool_result：{content}");
+    assert!(
+        content.contains("政务云"),
+        "答案进入 tool_result：{content}"
+    );
     assert!(
         content.contains("（用户未回答此问题，已跳过）"),
         "skip 题注入跳过语义：{content}"
@@ -376,7 +399,9 @@ async fn resume_injects_all_answers_into_tool_result() {
 /// 随后答卷 Resume（补答通道）→ 正常收口
 #[tokio::test]
 async fn defer_resume_keeps_round_collecting_and_resuspends() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let ws = std::env::temp_dir().join(format!("fde-q-defer-{}", std::process::id()));
     let project_id = 997_005;
     let queue = Arc::new(MockQueue::new());
@@ -477,7 +502,10 @@ async fn defer_resume_keeps_round_collecting_and_resuspends() {
             .collect::<Vec<_>>()
     }
     let content = tool_contents(&db, project_id).await.join("\n");
-    assert!(content.contains("暂时忽略"), "忽略语义进入 tool_result：{content}");
+    assert!(
+        content.contains("暂时忽略"),
+        "忽略语义进入 tool_result：{content}"
+    );
     assert!(
         content.contains("先继续做登录模块"),
         "新输入进入 tool_result：{content}"
@@ -492,7 +520,10 @@ async fn defer_resume_keeps_round_collecting_and_resuspends() {
         .expect("run 应存在");
     assert_eq!(run.status, "waiting", "未答完的问题 → 自动重回挂起态");
     let state = run.state.expect("重挂起应有 state");
-    assert!(state.to_string().contains("call-a"), "原挂起调用恢复：{state}");
+    assert!(
+        state.to_string().contains("call-a"),
+        "原挂起调用恢复：{state}"
+    );
     let round = crate::shared::models::questionnaire_round::Entity::find_by_id(round_id)
         .one(&*db)
         .await
@@ -532,7 +563,9 @@ async fn defer_resume_keeps_round_collecting_and_resuspends() {
 /// 二次核对路径：decisions 不覆盖全部挂起调用 → run failed + NOTIFY（G6 fail-fast）
 #[tokio::test]
 async fn resume_with_incomplete_decisions_fails_run() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let ws = std::env::temp_dir().join(format!("fde-q-guard-{}", std::process::id()));
     let project_id = 997_003;
     let queue = Arc::new(MockQueue::new());
@@ -571,9 +604,18 @@ async fn resume_with_incomplete_decisions_fails_run() {
         })
         .await
         .expect("入队 Resume");
-    run_one(&d, job.clone()).await.expect("run_one 不应报错（fail-fast 走收口）");
+    run_one(&d, job.clone())
+        .await
+        .expect("run_one 不应报错（fail-fast 走收口）");
 
-    assert!(queue.failed().iter().any(|(_, r)| r.contains("答卷决策不完整")), "fail-fast 理由：{:?}", queue.failed());
+    assert!(
+        queue
+            .failed()
+            .iter()
+            .any(|(_, r)| r.contains("答卷决策不完整")),
+        "fail-fast 理由：{:?}",
+        queue.failed()
+    );
     let run = crate::shared::models::agent_run::Entity::find_by_id(run_id)
         .one(&*db)
         .await

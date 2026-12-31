@@ -5,23 +5,22 @@
 
 use std::sync::Arc;
 
+use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use axum::Router;
 use tower::ServiceExt;
 
-use crate::gateway::{build_router, AppState};
+use crate::gateway::{AppState, build_router};
 use crate::shared::queue::JobQueue;
-use crate::test::common::{connect_test_db, MockQueue};
+use crate::test::common::{MockQueue, connect_test_db};
 
 fn app(db: sea_orm::DatabaseConnection, queue: Arc<dyn JobQueue>) -> Router {
     build_router(AppState {
         db,
         queue,
-        cfg: crate::test::common::test_cfg(std::env::temp_dir().join(format!(
-            "fde-gw-{}",
-            std::process::id()
-        ))),
+        cfg: crate::test::common::test_cfg(
+            std::env::temp_dir().join(format!("fde-gw-{}", std::process::id())),
+        ),
     })
 }
 
@@ -45,7 +44,9 @@ fn multipart_body() -> (axum::http::HeaderValue, String) {
 
 #[tokio::test]
 async fn create_list_get_project_flow() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let queue = Arc::new(MockQueue::new());
     let router = app(db.clone(), queue.clone());
     let (content_type, body) = multipart_body();
@@ -73,7 +74,10 @@ async fn create_list_get_project_flow() {
 
     // 附件落 workspace：uploads/notes.txt
     let ws_root = std::env::temp_dir().join(format!("fde-gw-{}", std::process::id()));
-    let uploaded = ws_root.join(format!("project-{project_id}")).join("uploads").join("notes.txt");
+    let uploaded = ws_root
+        .join(format!("project-{project_id}"))
+        .join("uploads")
+        .join("notes.txt");
     assert!(uploaded.exists(), "附件应落工作空间: {:?}", uploaded);
     let content = std::fs::read_to_string(&uploaded).expect("读附件");
     assert_eq!(content, "客户原始需求文本");
@@ -95,7 +99,10 @@ async fn create_list_get_project_flow() {
         .expect("读响应体");
     let list: serde_json::Value = serde_json::from_slice(&bytes).expect("JSON");
     assert!(
-        list.as_array().expect("数组").iter().any(|p| p["id"] == project_id),
+        list.as_array()
+            .expect("数组")
+            .iter()
+            .any(|p| p["id"] == project_id),
         "列表应含新建项目"
     );
 
@@ -134,7 +141,9 @@ async fn create_list_get_project_flow() {
 
 #[tokio::test]
 async fn create_project_requires_name() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let queue = Arc::new(MockQueue::new());
     let router = app(db.clone(), queue);
     let boundary = "testfdeboundary";

@@ -4,7 +4,7 @@
 //! OpenExists 等领域错误转 error 结果回模型，下一轮明确纠偏。
 
 use async_trait::async_trait;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::shared::baseline_domain::{self, BaselineError};
 

@@ -24,6 +24,7 @@ poll-interval-ms = 100
 [agent]
 workspace = "/tmp/fde-ws"
 max-turns = 40
+max-cost-cny = 30.0
 
 [llm]
 default-model = "deepseek-chat"
@@ -60,6 +61,7 @@ fn full_toml_parses_all_sections() {
     assert_eq!(cfg.log_level, "debug");
     assert_eq!(cfg.snowflake, (2, 3));
     assert_eq!(cfg.agent_max_turns, 40, "[agent].max-turns 应解析");
+    assert_eq!(cfg.agent_max_cost_cny, 30.0, "[agent].max-cost-cny 应解析");
     assert_eq!(cfg.llm.providers.len(), 2);
     assert_eq!(cfg.llm.models.len(), 2);
 }
@@ -69,7 +71,10 @@ fn default_model_resolves_from_explicit_key() {
     let cfg = AppConfig::from_toml_str(FULL_TOML).expect("解析");
     let (p, m) = cfg.llm.resolve_default().expect("默认项应可解析");
     assert_eq!(m, "deepseek-chat");
-    assert_eq!(p, "deepseek", "未设 default-provider 时取 model 行所属 provider");
+    assert_eq!(
+        p, "deepseek",
+        "未设 default-provider 时取 model 行所属 provider"
+    );
 }
 
 #[test]
@@ -86,13 +91,22 @@ fn default_falls_back_to_default_true_row() {
 fn missing_database_url_rejected() {
     let toml = FULL_TOML.replace("url = \"postgresql://u:p@h:5432/db\"", "url = \"\"");
     let err = AppConfig::from_toml_str(&toml).unwrap_err();
-    assert!(err.to_string().contains("[database]"), "应明确提示缺 url: {err}");
+    assert!(
+        err.to_string().contains("[database]"),
+        "应明确提示缺 url: {err}"
+    );
 }
 
 #[test]
 fn dangling_default_model_rejected() {
-    let toml = FULL_TOML.replace("default-model = \"deepseek-chat\"", "default-model = \"no-such\"");
-    assert!(AppConfig::from_toml_str(&toml).is_err(), "默认模型不在表内应启动失败");
+    let toml = FULL_TOML.replace(
+        "default-model = \"deepseek-chat\"",
+        "default-model = \"no-such\"",
+    );
+    assert!(
+        AppConfig::from_toml_str(&toml).is_err(),
+        "默认模型不在表内应启动失败"
+    );
 }
 
 #[test]
@@ -106,6 +120,7 @@ fn minimal_toml_uses_defaults() {
     assert_eq!(cfg.log_level, "info");
     assert_eq!(cfg.snowflake, (0, 1));
     assert_eq!(cfg.agent_max_turns, 24, "max-turns 缺省回退 24");
+    assert_eq!(cfg.agent_max_cost_cny, 5.0, "max-cost-cny 缺省回退 5.0");
     // 空双表：resolve_default 报错（由 worker 启动期校验捕获）
     assert!(cfg.llm.resolve_default().is_err());
 }

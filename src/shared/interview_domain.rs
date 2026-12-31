@@ -9,8 +9,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::shared::models::interview_question_card::Model as CardModel;
 use crate::shared::models::interview_question_card::CardStatus;
+use crate::shared::models::interview_question_card::Model as CardModel;
 use crate::shared::models::meeting_fragment::Model as FragmentModel;
 use crate::shared::schema::api::QuestionCardDto;
 
@@ -173,9 +173,7 @@ pub fn calibrate_speakers(card_text: &str, candidates: &[SegmentRef]) -> Option<
 
 /// 文本归一化：去除空白与标点，仅保留字母/数字/汉字（ASR 转写误差集中在标点语气词）
 fn normalize(text: &str) -> Vec<char> {
-    text.chars()
-        .filter(|c| c.is_alphanumeric())
-        .collect()
+    text.chars().filter(|c| c.is_alphanumeric()).collect()
 }
 
 /// 最长公共子序列长度（DP，字符级）
@@ -202,8 +200,7 @@ fn lcs_len(a: &[char], b: &[char]) -> usize {
 /// - 已校准 → 「客户经理(FDE)：」/「客户：」；未校准 → 原样 ASR 标签（提示词兜底）
 /// - segments 缺失（questionnaire 模式误渲染等）→ 回退转写原文整体一段
 pub fn render_fragment_turn(fragment: &FragmentModel, speaker_map: Option<&Value>) -> String {
-    let map: Option<SpeakerMap> =
-        speaker_map.and_then(|v| serde_json::from_value(v.clone()).ok());
+    let map: Option<SpeakerMap> = speaker_map.and_then(|v| serde_json::from_value(v.clone()).ok());
     let body = match fragment.segments.as_ref().and_then(|v| v.as_array()) {
         Some(segments) if !segments.is_empty() => segments
             .iter()

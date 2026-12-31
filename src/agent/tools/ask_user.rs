@@ -4,7 +4,7 @@
 //! 挂起语义收敛在此工具内，后续确认类工具只扩展 args schema。
 
 use async_trait::async_trait;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::shared::{audit_domain, baseline_domain};
 
@@ -85,7 +85,9 @@ impl Tool for AskUser {
             };
             match audit_domain::gate_status(db, ctx.project_id, baseline.id).await {
                 Ok(audit_domain::GateStatus::AllClosed { .. }) => {}
-                Ok(audit_domain::GateStatus::OpenGaps { gaps, closed_count, .. }) => {
+                Ok(audit_domain::GateStatus::OpenGaps {
+                    gaps, closed_count, ..
+                }) => {
                     let detail = if gaps.is_empty() {
                         format!(
                             "最近审计 {closed_count}/7 维闭合，未闭合维度缺条目证据，\

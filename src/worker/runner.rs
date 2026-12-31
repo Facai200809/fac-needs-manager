@@ -2,7 +2,9 @@
 
 use std::sync::Arc;
 
-use sea_orm::{ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder, Set};
+use sea_orm::{
+    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder, Set,
+};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -12,31 +14,35 @@ use crate::agent::prototype_prompt::{self, PROTOTYPE_WORK_DIR};
 use crate::agent::session::{Session, SessionConfig};
 use crate::agent::store::{CheckpointRestore, RunStore};
 use crate::agent::summarizer::{self, SummarizeInput};
-use crate::shared::models::interview_question_card::{
-    CardStatus, Column as CardColumn, Entity as CardEntity,
-};
 use crate::agent::tools::ToolRegistry;
 use crate::agent::translator;
-use crate::shared::audit_domain;
 use crate::shared::artifact_domain::{self, PrototypeRegisterInput};
+use crate::shared::audit_domain;
 use crate::shared::interview_domain::{
-    self, SegmentRef, SpeakerMap, QuestionCardStatus, MODE_INTERVIEW,
+    self, MODE_INTERVIEW, QuestionCardStatus, SegmentRef, SpeakerMap,
+};
+use crate::shared::models::interview_question_card::{
+    CardStatus, Column as CardColumn, Entity as CardEntity,
 };
 use crate::shared::schema::chat::{Message, MessageRole as SchemaMessageRole};
 use crate::worker::questionnaire;
 
-use crate::shared::events::{notify_event, RunEvent, EV_AGENT_DELTA, EV_AGENT_SUSPENDED, EV_AUDIT_COMPLETED, EV_RUN_FAILED, EV_RUN_FINISHED, EV_RUN_STARTED};
+use crate::shared::events::{
+    EV_AGENT_DELTA, EV_AGENT_SUSPENDED, EV_AUDIT_COMPLETED, EV_RUN_FAILED, EV_RUN_FINISHED,
+    EV_RUN_STARTED, RunEvent, notify_event,
+};
 use crate::shared::models::agent_run::{self, ActiveModel as RunActive};
 use crate::shared::models::agent_run_job::{JobKind, Model as JobModel};
 use crate::shared::models::base::now_millis;
-use crate::shared::models::chat_message::{ActiveModel as MsgActive, Column as MsgColumn, Entity as MsgEntity, MessageRole};
-use crate::shared::models::meeting_fragment::{ActiveModel as FragmentActive, Entity as FragmentEntity, Model as FragmentModel};
+use crate::shared::models::chat_message::{
+    ActiveModel as MsgActive, Column as MsgColumn, Entity as MsgEntity, MessageRole,
+};
+use crate::shared::models::meeting_fragment::{
+    ActiveModel as FragmentActive, Entity as FragmentEntity, Model as FragmentModel,
+};
 use crate::shared::models::project;
 use crate::shared::models::questionnaire_round::RoundPurpose;
 use crate::shared::workspace_fs::WorkspaceFs;
-
-/// v1 默认成本预算（轮次预算已配置化：[agent].max-turns，见 shared/config.rs）
-const DEFAULT_MAX_COST_CNY: f64 = 5.0;
 
 /// 系统提示词（需求收集工作流）
 /// 第 5/6 条为完整性审计过程引导（ADR-015 决策 7）：七维名称与
@@ -192,8 +198,7 @@ impl ThrottledNotifier {
                     // 不得静默丢弃——否则句末/超长触发的 flush 全部丢数据）
                     Some((k, mut text)) if k == kind => {
                         text.push_str(delta);
-                        let do_flush =
-                            text.chars().count() >= 120 || ends_with_sentence(&text);
+                        let do_flush = text.chars().count() >= 120 || ends_with_sentence(&text);
                         if do_flush {
                             pending_flush = Some((k, text));
                         } else {
@@ -227,11 +232,7 @@ impl ThrottledNotifier {
 
     /// 立即 flush 缓冲（run 收口时调用）
     pub fn flush(&self) {
-        let pending = self
-            .buf
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .take();
+        let pending = self.buf.lock().unwrap_or_else(|e| e.into_inner()).take();
         if let Some((kind, text)) = pending {
             self.send(&kind, &text);
         }
@@ -307,7 +308,7 @@ pub async fn run_one(deps: &WorkerDeps, job: JobModel) -> anyhow::Result<()> {
         Err(e) => {
             let error = format!("LLM 解析失败: {e:#}");
             if job.kind == JobKind::Summarize || job.kind == JobKind::Prototype {
-                deps.queue.fail(job.id, &error).await?;
+                deps.queue.fail(job.id, job.claimed_at, &error).await?;
                 if job.kind == JobKind::Prototype {
                     notify_event(
                         &deps.db,
@@ -323,7 +324,7 @@ pub async fn run_one(deps: &WorkerDeps, job: JobModel) -> anyhow::Result<()> {
             }
             finish_run(&deps.db, project_id, "failed", Some(error.clone())).await?;
             // ADR-010：run 收口不动问卷（独立生命周期），collecting 轮等待用户作答
-            deps.queue.fail(job.id, &error).await?;
+            deps.queue.fail(job.id, job.claimed_at, &error).await?;
             notify_event(
                 &deps.db,
                 &RunEvent {
@@ -428,15 +429,11 @@ pub async fn run_one(deps: &WorkerDeps, job: JobModel) -> anyhow::Result<()> {
                     session.restored = Some(restore);
                 }
             }
-            let engine = LoopEngine::new(
-                Arc::clone(&provider),
-                registry,
-                Some(store),
-            )
-            .with_db(deps.db.clone())
-            .with_llm(Arc::clone(&deps.llm))
-            .with_text_sink(notifier.sink())
-            .with_tool_sink(notifier.tool_sink());
+            let engine = LoopEngine::new(Arc::clone(&provider), registry, Some(store))
+                .with_db(deps.db.clone())
+                .with_llm(Arc::clone(&deps.llm))
+                .with_text_sink(notifier.sink())
+                .with_tool_sink(notifier.tool_sink());
             // engine 错误（请求阶段断连/429 等）转 Failed 收口，保证事件送达
             let outcome = match engine.run(&mut session, &content).await {
                 Ok(o) => o,
@@ -444,7 +441,16 @@ pub async fn run_one(deps: &WorkerDeps, job: JobModel) -> anyhow::Result<()> {
                     error: format!("engine 执行失败: {e:#}"),
                 },
             };
-            (outcome, RunCoord { id: run_id, batch, turn: None, deferred_input: None, orig_suspended: Vec::new() })
+            (
+                outcome,
+                RunCoord {
+                    id: run_id,
+                    batch,
+                    turn: None,
+                    deferred_input: None,
+                    orig_suspended: Vec::new(),
+                },
+            )
         }
         JobKind::Resume => {
             let decisions: Vec<Decision> = job
@@ -478,7 +484,7 @@ pub async fn run_one(deps: &WorkerDeps, job: JobModel) -> anyhow::Result<()> {
             // - running：崩溃重试场景，首轮已消费决策并清空 state，restore 走 running
             //   分支从 checkpoint 续跑（决策已在历史 tool 消息里），不再核对/注入
             if run.status != "waiting" {
-                deps.queue.complete(job.id).await?;
+                deps.queue.complete(job.id, job.claimed_at).await?;
                 return Ok(());
             }
 
@@ -495,20 +501,24 @@ pub async fn run_one(deps: &WorkerDeps, job: JobModel) -> anyhow::Result<()> {
             let suspended_ids: Vec<String> = orig_suspended
                 .iter()
                 .filter_map(|sc| {
-                    sc.get("toolUseId").and_then(|v| v.as_str()).map(|s| s.to_string())
+                    sc.get("toolUseId")
+                        .and_then(|v| v.as_str())
+                        .map(|s| s.to_string())
                 })
                 .collect();
-            let decision_ids: std::collections::HashSet<&str> = decisions
+            let decision_ids: std::collections::HashSet<&str> =
+                decisions.iter().map(|d| d.tool_use_id.as_str()).collect();
+            let covered = suspended_ids
                 .iter()
-                .map(|d| d.tool_use_id.as_str())
-                .collect();
-            let covered = suspended_ids.iter().all(|id| decision_ids.contains(id.as_str()))
-                && decisions.iter().all(|d| suspended_ids.iter().any(|sid| sid == &d.tool_use_id));
+                .all(|id| decision_ids.contains(id.as_str()))
+                && decisions
+                    .iter()
+                    .all(|d| suspended_ids.iter().any(|sid| sid == &d.tool_use_id));
             if !covered {
                 let error = "答卷决策不完整：decisions 与挂起调用不一致，拒绝续跑".to_string();
                 finish_run(&deps.db, project_id, "failed", Some(error.clone())).await?;
                 // ADR-010：收口不动问卷，collecting 轮等待用户作答
-                deps.queue.fail(job.id, &error).await?;
+                deps.queue.fail(job.id, job.claimed_at, &error).await?;
                 notify_event(
                     &deps.db,
                     &RunEvent {
@@ -529,17 +539,13 @@ pub async fn run_one(deps: &WorkerDeps, job: JobModel) -> anyhow::Result<()> {
             } else {
                 ToolRegistry::v1()
             };
-            let engine = LoopEngine::new(
-                Arc::clone(&provider),
-                registry,
-                Some(store),
-            )
-            .with_db(deps.db.clone())
-            .with_llm(Arc::clone(&deps.llm))
-            .with_text_sink(notifier.sink())
-            .with_tool_sink(notifier.tool_sink())
-            .with_decisions(decisions)
-            .with_deferred_input(deferred_input.clone());
+            let engine = LoopEngine::new(Arc::clone(&provider), registry, Some(store))
+                .with_db(deps.db.clone())
+                .with_llm(Arc::clone(&deps.llm))
+                .with_text_sink(notifier.sink())
+                .with_tool_sink(notifier.tool_sink())
+                .with_decisions(decisions)
+                .with_deferred_input(deferred_input.clone());
             // Resume 走空输入：consume_and_replay 注入决策
             // engine 错误转 Failed 收口，保证事件送达
             let outcome = match engine.run(&mut session, "").await {
@@ -548,7 +554,16 @@ pub async fn run_one(deps: &WorkerDeps, job: JobModel) -> anyhow::Result<()> {
                     error: format!("engine 执行失败: {e:#}"),
                 },
             };
-            (outcome, RunCoord { id: run.id, batch: run.batch, turn: Some(run.turn), deferred_input, orig_suspended })
+            (
+                outcome,
+                RunCoord {
+                    id: run.id,
+                    batch: run.batch,
+                    turn: Some(run.turn),
+                    deferred_input,
+                    orig_suspended,
+                },
+            )
         }
     };
 
@@ -573,7 +588,7 @@ pub async fn run_one(deps: &WorkerDeps, job: JobModel) -> anyhow::Result<()> {
                     ..Default::default()
                 };
                 active.update(&deps.db).await?;
-                deps.queue.complete(job.id).await?;
+                deps.queue.complete(job.id, job.claimed_at).await?;
                 notify_event(
                     &deps.db,
                     &RunEvent {
@@ -594,47 +609,71 @@ pub async fn run_one(deps: &WorkerDeps, job: JobModel) -> anyhow::Result<()> {
             // ② 本 run 已有 gate=AllClosed 的 active 审计（baseline_seal / wrap_up 工具
             // 内联审计产物）时不再重复审计
             if mode == MODE_INTERVIEW {
-                tracing::debug!(project_id, run_id = coord.id, "收口审计跳过：interview 模式（ADR-020：审计已前置为 wrap-up 闸门）");
+                tracing::debug!(
+                    project_id,
+                    run_id = coord.id,
+                    "收口审计跳过：interview 模式（ADR-020：审计已前置为 wrap-up 闸门）"
+                );
             } else {
-            let already_closed = match audit_domain::run_audit_all_closed(&deps.db, project_id, coord.id).await {
-                Ok(v) => v,
-                Err(e) => {
-                    tracing::warn!(error = %e, project_id, run_id = coord.id, "收口审计跳过判定失败，按未跳过处理");
-                    false
-                }
-            };
-            if already_closed {
-                tracing::debug!(project_id, run_id = coord.id, "收口审计跳过：本 run 内联审计已 AllClosed");
-            } else {
-                match auditor::run_audit(&deps.db, &deps.llm, project_id, coord.id, coord.batch, coord.turn.unwrap_or(0))
-                    .await
+                let already_closed = match audit_domain::run_audit_all_closed(
+                    &deps.db, project_id, coord.id,
+                )
+                .await
                 {
-                    Ok(AuditOutcome::Recorded { audit_id, gate, closed_count, gap_count }) => {
-                        notify_event(
-                            &deps.db,
-                            &RunEvent {
-                                project_id,
-                                kind: EV_AUDIT_COMPLETED.to_string(),
-                                payload: json!({
-                                    "auditId": audit_id,
-                                    "closedCount": closed_count,
-                                    "gapCount": gap_count,
-                                    "gate": gate.as_str(),
-                                }),
-                            },
-                        )
-                        .await?;
-                    }
-                    Ok(AuditOutcome::Skipped { reason }) => {
-                        tracing::debug!(project_id, run_id = coord.id, reason = %reason, "收口审计跳过");
-                    }
+                    Ok(v) => v,
                     Err(e) => {
-                        tracing::warn!(error = %e, project_id, run_id = coord.id, "收口审计失败，gate 将拦定稿");
+                        tracing::warn!(error = %e, project_id, run_id = coord.id, "收口审计跳过判定失败，按未跳过处理");
+                        false
+                    }
+                };
+                if already_closed {
+                    tracing::debug!(
+                        project_id,
+                        run_id = coord.id,
+                        "收口审计跳过：本 run 内联审计已 AllClosed"
+                    );
+                } else {
+                    match auditor::run_audit(
+                        &deps.db,
+                        &deps.llm,
+                        project_id,
+                        coord.id,
+                        coord.batch,
+                        coord.turn.unwrap_or(0),
+                    )
+                    .await
+                    {
+                        Ok(AuditOutcome::Recorded {
+                            audit_id,
+                            gate,
+                            closed_count,
+                            gap_count,
+                        }) => {
+                            notify_event(
+                                &deps.db,
+                                &RunEvent {
+                                    project_id,
+                                    kind: EV_AUDIT_COMPLETED.to_string(),
+                                    payload: json!({
+                                        "auditId": audit_id,
+                                        "closedCount": closed_count,
+                                        "gapCount": gap_count,
+                                        "gate": gate.as_str(),
+                                    }),
+                                },
+                            )
+                            .await?;
+                        }
+                        Ok(AuditOutcome::Skipped { reason }) => {
+                            tracing::debug!(project_id, run_id = coord.id, reason = %reason, "收口审计跳过");
+                        }
+                        Err(e) => {
+                            tracing::warn!(error = %e, project_id, run_id = coord.id, "收口审计失败，gate 将拦定稿");
+                        }
                     }
                 }
             }
-            }
-            deps.queue.complete(job.id).await?;
+            deps.queue.complete(job.id, job.claimed_at).await?;
             notify_event(
                 &deps.db,
                 &RunEvent {
@@ -645,7 +684,10 @@ pub async fn run_one(deps: &WorkerDeps, job: JobModel) -> anyhow::Result<()> {
             )
             .await?;
         }
-        LoopOutcome::Suspended { text, suspended_calls } => {
+        LoopOutcome::Suspended {
+            text,
+            suspended_calls,
+        } => {
             // 时序红线：先出卷、后 complete——崩溃若落在 complete 前，job 未完成会被
             // 重试，幂等 ensure 自愈；若先 complete 再出卷，"job 已完成但问卷未落库"
             // 的窗口不可恢复（run 永久 waiting 且无问卷轮次，用户无法作答）
@@ -713,7 +755,7 @@ pub async fn run_one(deps: &WorkerDeps, job: JobModel) -> anyhow::Result<()> {
                 &snapshots,
             )
             .await?;
-            deps.queue.complete(job.id).await?;
+            deps.queue.complete(job.id, job.claimed_at).await?;
             notify_event(
                 &deps.db,
                 &RunEvent {
@@ -724,7 +766,11 @@ pub async fn run_one(deps: &WorkerDeps, job: JobModel) -> anyhow::Result<()> {
             )
             .await?;
         }
-        LoopOutcome::BudgetExhausted { turns, cost_cny, partial } => {
+        LoopOutcome::BudgetExhausted {
+            turns,
+            cost_cny,
+            partial,
+        } => {
             finish_run(
                 &deps.db,
                 project_id,
@@ -733,7 +779,7 @@ pub async fn run_one(deps: &WorkerDeps, job: JobModel) -> anyhow::Result<()> {
             )
             .await?;
             // ADR-010：预算耗尽收口不动问卷，collecting 轮等待用户作答
-            deps.queue.complete(job.id).await?;
+            deps.queue.complete(job.id, job.claimed_at).await?;
             notify_event(
                 &deps.db,
                 &RunEvent {
@@ -753,7 +799,7 @@ pub async fn run_one(deps: &WorkerDeps, job: JobModel) -> anyhow::Result<()> {
             // 原始报错落库（run.summary）：刷新后 run_status 回放可还原，前端可一键复制
             finish_run(&deps.db, project_id, "failed", Some(error.clone())).await?;
             // ADR-010：失败收口不动问卷，collecting 轮等待用户作答
-            deps.queue.fail(job.id, &error).await?;
+            deps.queue.fail(job.id, job.claimed_at, &error).await?;
             notify_event(
                 &deps.db,
                 &RunEvent {
@@ -798,7 +844,9 @@ async fn run_summarize_job(deps: &WorkerDeps, job: &JobModel) -> anyhow::Result<
         .and_then(|p| p.get("fragmentId"))
         .and_then(|v| v.as_i64());
     let Some(fragment_id) = fragment_id else {
-        deps.queue.fail(job.id, "payload 缺 fragmentId").await?;
+        deps.queue
+            .fail(job.id, job.claimed_at, "payload 缺 fragmentId")
+            .await?;
         return Ok(());
     };
     let Some(fragment) = FragmentEntity::find_by_id(fragment_id)
@@ -806,7 +854,9 @@ async fn run_summarize_job(deps: &WorkerDeps, job: &JobModel) -> anyhow::Result<
         .await?
         .filter(|f| f.project_id == project_id)
     else {
-        deps.queue.fail(job.id, "片段不存在").await?;
+        deps.queue
+            .fail(job.id, job.claimed_at, "片段不存在")
+            .await?;
         return Ok(());
     };
 
@@ -838,7 +888,7 @@ async fn run_summarize_job(deps: &WorkerDeps, job: &JobModel) -> anyhow::Result<
         Err(e) => {
             // 调用环境故障：fail job（不重试），片段行保留可人工排查
             deps.queue
-                .fail(job.id, &format!("纪要总结调用环境故障: {e:#}"))
+                .fail(job.id, job.claimed_at, &format!("纪要总结调用环境故障: {e:#}"))
                 .await?;
             return Ok(());
         }
@@ -903,7 +953,7 @@ async fn run_summarize_job(deps: &WorkerDeps, job: &JobModel) -> anyhow::Result<
             payload: Some(json!({ "content": content, "batch": batch })),
         })
         .await?;
-    deps.queue.complete(job.id).await?;
+    deps.queue.complete(job.id, job.claimed_at).await?;
     tracing::info!(
         project_id,
         fragment_id = fragment.id,
@@ -940,14 +990,16 @@ async fn run_prototype_job(
         .and_then(|v| v.as_str())
         .map(|s| s.to_string());
     let Some(baseline_id) = baseline_id else {
-        deps.queue.fail(job.id, "payload 缺 baselineId").await?;
+        deps.queue
+            .fail(job.id, job.claimed_at, "payload 缺 baselineId")
+            .await?;
         return Ok(());
     };
     // 迭代占位（ADR-021）：instruction 有值语义 = 对既有原型增量修改，v1 未实现。
     // 分支桩占位即分支已存在，将来实现替换桩体
     if instruction.is_some() {
         let error = "原型对话迭代未实现（ADR-021 占位）".to_string();
-        deps.queue.fail(job.id, &error).await?;
+        deps.queue.fail(job.id, job.claimed_at, &error).await?;
         notify_event(
             &deps.db,
             &RunEvent {
@@ -967,7 +1019,7 @@ async fn run_prototype_job(
         Err(e) => {
             let error = format!("原型输入装配失败: {e:#}");
             tracing::warn!(project_id, baseline_id, error = %e, "原型输入装配失败");
-            deps.queue.fail(job.id, &error).await?;
+            deps.queue.fail(job.id, job.claimed_at, &error).await?;
             notify_event(
                 &deps.db,
                 &RunEvent {
@@ -1003,7 +1055,7 @@ async fn run_prototype_job(
         system_prompt: prototype_prompt::build_prototype_system_prompt(&inputs, &seeds_dir),
         workspace_root: deps.cfg.workspace_root.clone(),
         max_turns: deps.cfg.agent_max_turns,
-        max_cost_cny: DEFAULT_MAX_COST_CNY,
+        max_cost_cny: deps.cfg.agent_max_cost_cny,
     };
     let mut session = Session::new(project_id, config, 0);
     session.restored = Some(CheckpointRestore {
@@ -1020,7 +1072,10 @@ async fn run_prototype_job(
         .with_llm(Arc::clone(&deps.llm));
     // engine 错误转 Failed 收口，保证事件送达
     // 开工用户消息非空：GLM/Zai 拒绝 system-only messages（1214），且指令显式化
-    let outcome = match engine.run(&mut session, prototype_prompt::KICKOFF_PROMPT).await {
+    let outcome = match engine
+        .run(&mut session, prototype_prompt::KICKOFF_PROMPT)
+        .await
+    {
         Ok(o) => o,
         Err(e) => LoopOutcome::Failed {
             error: format!("engine 执行失败: {e:#}"),
@@ -1043,14 +1098,9 @@ async fn run_prototype_job(
             .await;
             match registered {
                 Ok(artifact) => {
-                    finish_run_by_id(
-                        &deps.db,
-                        store.run_id(),
-                        "completed",
-                        Some(text.clone()),
-                    )
-                    .await?;
-                    deps.queue.complete(job.id).await?;
+                    finish_run_by_id(&deps.db, store.run_id(), "completed", Some(text.clone()))
+                        .await?;
+                    deps.queue.complete(job.id, job.claimed_at).await?;
                     notify_event(
                         &deps.db,
                         &RunEvent {
@@ -1079,7 +1129,7 @@ async fn run_prototype_job(
                     tracing::warn!(project_id, run_id = store.run_id(), error = %e, "原型登记失败");
                     finish_run_by_id(&deps.db, store.run_id(), "failed", Some(error.clone()))
                         .await?;
-                    deps.queue.fail(job.id, &error).await?;
+                    deps.queue.fail(job.id, job.claimed_at, &error).await?;
                     notify_event(
                         &deps.db,
                         &RunEvent {
@@ -1092,7 +1142,11 @@ async fn run_prototype_job(
                 }
             }
         }
-        LoopOutcome::BudgetExhausted { turns, cost_cny, partial } => {
+        LoopOutcome::BudgetExhausted {
+            turns,
+            cost_cny,
+            partial,
+        } => {
             finish_run_by_id(
                 &deps.db,
                 store.run_id(),
@@ -1100,7 +1154,7 @@ async fn run_prototype_job(
                 Some(partial.clone()),
             )
             .await?;
-            deps.queue.complete(job.id).await?;
+            deps.queue.complete(job.id, job.claimed_at).await?;
             notify_event(
                 &deps.db,
                 &RunEvent {
@@ -1121,7 +1175,7 @@ async fn run_prototype_job(
         // Suspended 结构上不可能（registry 无 ask_user），防御处理同 Failed
         LoopOutcome::Failed { error } => {
             finish_run_by_id(&deps.db, store.run_id(), "failed", Some(error.clone())).await?;
-            deps.queue.fail(job.id, &error).await?;
+            deps.queue.fail(job.id, job.claimed_at, &error).await?;
             notify_event(
                 &deps.db,
                 &RunEvent {
@@ -1135,7 +1189,7 @@ async fn run_prototype_job(
         LoopOutcome::Suspended { .. } => {
             let error = "原型 run 异常挂起（结构上不应发生）".to_string();
             finish_run_by_id(&deps.db, store.run_id(), "failed", Some(error.clone())).await?;
-            deps.queue.fail(job.id, &error).await?;
+            deps.queue.fail(job.id, job.claimed_at, &error).await?;
             notify_event(
                 &deps.db,
                 &RunEvent {
@@ -1222,7 +1276,10 @@ pub(crate) fn snapshot_from_call(
                             .filter_map(|o| o.as_str().map(|s| s.to_string()))
                             .collect()
                     }),
-                    multi_select: q.get("multi_select").and_then(|m| m.as_bool()).unwrap_or(false),
+                    multi_select: q
+                        .get("multi_select")
+                        .and_then(|m| m.as_bool())
+                        .unwrap_or(false),
                     // 人话版由翻译者回填（Suspended 分支），快照侧初始 None
                     display_text: None,
                     display_options: None,
@@ -1293,7 +1350,7 @@ pub(crate) fn build_session(
         system_prompt,
         workspace_root: deps.cfg.workspace_root.clone(),
         max_turns,
-        max_cost_cny: DEFAULT_MAX_COST_CNY,
+        max_cost_cny: deps.cfg.agent_max_cost_cny,
     };
     Session::new(project_id, config, start_batch)
 }
@@ -1329,7 +1386,10 @@ pub(crate) async fn ensure_speaker_calibration(
     project_id: i64,
     fragment: &FragmentModel,
 ) -> anyhow::Result<Option<SpeakerMap>> {
-    let Some(proj) = project::Entity::find_by_id(project_id).one(&deps.db).await? else {
+    let Some(proj) = project::Entity::find_by_id(project_id)
+        .one(&deps.db)
+        .await?
+    else {
         return Ok(None);
     };
     if let Some(v) = &proj.speaker_map
@@ -1359,7 +1419,11 @@ pub(crate) async fn ensure_speaker_calibration(
         card_text.push_str(f);
     }
     let Some(map) = interview_domain::calibrate_speakers(&card_text, &segments) else {
-        tracing::debug!(project_id, fragment_id = fragment.id, "首问匹配未命中，保持未校准");
+        tracing::debug!(
+            project_id,
+            fragment_id = fragment.id,
+            "首问匹配未命中，保持未校准"
+        );
         return Ok(None);
     };
     let value = serde_json::to_value(&map)?;
@@ -1483,8 +1547,7 @@ fn strip_msg_prefix(text: &str) -> &str {
 /// 片段用户消息识别（渲染模板前缀锚定）
 fn is_fragment_user_msg(m: &Message) -> bool {
     m.role == SchemaMessageRole::User
-        && strip_msg_prefix(&m.text())
-            .starts_with(interview_domain::FRAGMENT_TURN_PREFIX)
+        && strip_msg_prefix(&m.text()).starts_with(interview_domain::FRAGMENT_TURN_PREFIX)
 }
 
 /// 项目最新 run（Resume 定位 + 状态判定）

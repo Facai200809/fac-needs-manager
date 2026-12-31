@@ -13,13 +13,13 @@ use sea_orm::{ActiveModelTrait, Set};
 use serde_json::json;
 use tower::ServiceExt;
 
-use crate::gateway::{build_router, AppState};
-use crate::shared::events::{notify_event, RunEvent};
+use crate::gateway::{AppState, build_router};
+use crate::shared::events::{RunEvent, notify_event};
 use crate::shared::models::base::{next_id, now_millis};
 use crate::shared::models::chat_message::{ActiveModel as MsgActive, MessageRole};
 use crate::shared::models::project::ActiveModel as ProjActive;
 use crate::shared::queue::JobQueue;
-use crate::test::common::{connect_test_db, MockQueue};
+use crate::test::common::{MockQueue, connect_test_db};
 
 fn app(db: sea_orm::DatabaseConnection) -> axum::Router {
     build_router(AppState {
@@ -54,7 +54,11 @@ async fn seed(db: &sea_orm::DatabaseConnection) -> (i64, Vec<i64>) {
         let m = MsgActive {
             id: Set(next_id()),
             project_id: Set(project_id),
-            role: Set(if i == 0 { MessageRole::User } else { MessageRole::Assistant }),
+            role: Set(if i == 0 {
+                MessageRole::User
+            } else {
+                MessageRole::Assistant
+            }),
             content: Set(json!([{ "type": "text", "text": text }])),
             run_id: Set(None),
             batch: Set(Some(1)),
@@ -89,7 +93,9 @@ async fn read_events(resp: axum::response::Response, n: usize, timeout_ms: u64) 
 
 #[tokio::test]
 async fn stream_replays_history_then_delivers_notify() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, _ids) = seed(&db).await;
     let router = app(db.clone());
 
@@ -110,7 +116,10 @@ async fn stream_replays_history_then_delivers_notify() {
         .and_then(|v| v.to_str().ok())
         .unwrap_or("")
         .to_string();
-    assert!(content_type.starts_with("text/event-stream"), "SSE content-type: {content_type}");
+    assert!(
+        content_type.starts_with("text/event-stream"),
+        "SSE content-type: {content_type}"
+    );
 
     // 异步投递一个 NOTIFY 事件（回放帧读出后应能收到实时帧）
     let db2 = db.clone();
@@ -139,7 +148,9 @@ async fn stream_replays_history_then_delivers_notify() {
 async fn stream_replays_history_exceeding_channel_capacity() {
     // 回归：历史条数 > 64（旧实现经有界 channel 预写入会在 handler 内死锁，
     // 响应头发不出去）；现回放惰性拼接，任意条数都能立即返回并完整回放
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let now = now_millis();
     let project_id = next_id();
     ProjActive {
@@ -187,12 +198,17 @@ async fn stream_replays_history_exceeding_channel_capacity() {
     let events = read_events(resp, total + 2, 3000).await;
     let all = events.join("\n");
     assert!(all.contains("消息0"), "回放应含第一条: {all}");
-    assert!(all.contains(&format!("消息{}", total - 1)), "回放应含最后一条: {all}");
+    assert!(
+        all.contains(&format!("消息{}", total - 1)),
+        "回放应含最后一条: {all}"
+    );
 }
 
 #[tokio::test]
 async fn last_event_id_pulls_only_later_messages() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, ids) = seed(&db).await;
     let router = app(db.clone());
 
@@ -210,6 +226,9 @@ async fn last_event_id_pulls_only_later_messages() {
     assert_eq!(resp.status(), StatusCode::OK);
     let events = read_events(resp, 3, 1500).await;
     let all = events.join("\n");
-    assert!(!all.contains("客户：我要进销存"), "补拉不应含已见消息: {all}");
+    assert!(
+        !all.contains("客户：我要进销存"),
+        "补拉不应含已见消息: {all}"
+    );
     assert!(all.contains("助手：好的"), "补拉应含后续消息: {all}");
 }

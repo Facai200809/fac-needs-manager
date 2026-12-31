@@ -76,9 +76,10 @@ pub async fn ensure_rounds_on_suspend(
         .await?;
 
     // 幂等：同 run 同挂起集合的 collecting 轮已存在 → 重放，不重复出卷
-    if existing.iter().any(|r| {
-        r.status == RoundStatus::Collecting && tool_use_ids_of(r) == new_ids
-    }) {
+    if existing
+        .iter()
+        .any(|r| r.status == RoundStatus::Collecting && tool_use_ids_of(r) == new_ids)
+    {
         return Ok(());
     }
 
@@ -123,7 +124,10 @@ pub async fn ensure_rounds_on_suspend(
                 question_key: Set(q.key.clone()),
                 sort_order: Set(sort_order),
                 question: Set(q.text.clone()),
-                options: Set(q.options.as_ref().map(|opts| serde_json::to_value(opts).unwrap_or(Value::Null))),
+                options: Set(q
+                    .options
+                    .as_ref()
+                    .map(|opts| serde_json::to_value(opts).unwrap_or(Value::Null))),
                 multi_select: Set(q.multi_select),
                 answer: Set(None),
                 answer_text: Set(None),
@@ -167,20 +171,14 @@ pub async fn has_collecting_round(
 }
 
 /// 轮次进度（answered = status ∈ {answered, skipped}，Q4：跳过视为完成）
-pub async fn round_progress(
-    db: &DatabaseConnection,
-    round_id: i64,
-) -> anyhow::Result<(i64, i64)> {
+pub async fn round_progress(db: &DatabaseConnection, round_id: i64) -> anyhow::Result<(i64, i64)> {
     let total = ItemEntity::find()
         .filter(ItemColumn::RoundId.eq(round_id))
         .count(db)
         .await? as i64;
     let answered = ItemEntity::find()
         .filter(ItemColumn::RoundId.eq(round_id))
-        .filter(
-            ItemColumn::Status
-                .is_in([ItemStatus::Answered, ItemStatus::Skipped]),
-        )
+        .filter(ItemColumn::Status.is_in([ItemStatus::Answered, ItemStatus::Skipped]))
         .count(db)
         .await? as i64;
     Ok((answered, total))
@@ -313,16 +311,12 @@ pub async fn summarize_open_rounds(
                 match (&item.status, &item.answer) {
                     (ItemStatus::Skipped, _) => format!("{key}：（用户跳过）"),
                     (ItemStatus::Unanswered, _) => {
-                        let options = item
-                            .options
-                            .as_ref()
-                            .and_then(|v| v.as_array())
-                            .map(|arr| {
-                                arr.iter()
-                                    .filter_map(|v| v.as_str())
-                                    .collect::<Vec<_>>()
-                                    .join(" / ")
-                            });
+                        let options = item.options.as_ref().and_then(|v| v.as_array()).map(|arr| {
+                            arr.iter()
+                                .filter_map(|v| v.as_str())
+                                .collect::<Vec<_>>()
+                                .join(" / ")
+                        });
                         match options {
                             Some(o) if !o.is_empty() => format!("{key}：未答（选项：{o}）"),
                             _ => format!("{key}：未答"),
@@ -333,7 +327,11 @@ pub async fn summarize_open_rounds(
                 }
             })
             .collect();
-        sections.push(format!("【待澄清问卷轮 {}】\n{}", round.id, lines.join("\n")));
+        sections.push(format!(
+            "【待澄清问卷轮 {}】\n{}",
+            round.id,
+            lines.join("\n")
+        ));
     }
 
     Ok(truncate_sections(sections, SUMMARY_MAX_CHARS))

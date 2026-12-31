@@ -73,7 +73,9 @@ async fn seed_req(
 /// 无 open 基线 → 三操作全部 NoOpenBaseline（条目只读守卫）
 #[tokio::test]
 async fn all_writes_rejected_without_open_baseline() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id(); // 无基线项目
 
     let err = requirement_domain::write_requirement(&db, project_id, WriteOp::Add, payload("新增"))
@@ -85,7 +87,9 @@ async fn all_writes_rejected_without_open_baseline() {
     let err = requirement_domain::write_requirement(
         &db,
         project_id,
-        WriteOp::Modify { requirement_id: rid },
+        WriteOp::Modify {
+            requirement_id: rid,
+        },
         payload("修改"),
     )
     .await
@@ -95,7 +99,9 @@ async fn all_writes_rejected_without_open_baseline() {
     let err = requirement_domain::write_requirement(
         &db,
         project_id,
-        WriteOp::Retire { requirement_id: rid },
+        WriteOp::Retire {
+            requirement_id: rid,
+        },
         payload("停用"),
     )
     .await
@@ -107,17 +113,26 @@ async fn all_writes_rejected_without_open_baseline() {
 /// + baseline_items(add) + sources 落库
 #[tokio::test]
 async fn add_writes_requirement_sources_and_registers_change() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let baseline_id = seed_open_baseline(&db, project_id).await;
 
-    let outcome = requirement_domain::write_requirement(&db, project_id, WriteOp::Add, payload("进销存"))
-        .await
-        .expect("Add 应成功");
+    let outcome =
+        requirement_domain::write_requirement(&db, project_id, WriteOp::Add, payload("进销存"))
+            .await
+            .expect("Add 应成功");
     assert_eq!(outcome.requirement.status, RequirementStatus::Drafted);
     assert_eq!(outcome.requirement.version, 1);
-    assert_eq!(outcome.requirement.baseline_id, baseline_id, "条目挂 active 基线");
-    assert_eq!(outcome.requirement.origin_id, outcome.requirement.id, "新链首 origin = 自身");
+    assert_eq!(
+        outcome.requirement.baseline_id, baseline_id,
+        "条目挂 active 基线"
+    );
+    assert_eq!(
+        outcome.requirement.origin_id, outcome.requirement.id,
+        "新链首 origin = 自身"
+    );
 
     // 变更登记：operation=add，挂当前 open 基线
     assert_eq!(outcome.item.baseline_id, baseline_id);
@@ -143,7 +158,9 @@ async fn add_writes_requirement_sources_and_registers_change() {
 /// Modify confirmed 条目（active 基线内）→ drafted/version+1 + items(modify, before_version)
 #[tokio::test]
 async fn modify_confirmed_reopens_drafted_and_bumps_version() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let baseline_id = seed_open_baseline(&db, project_id).await;
     let rid = seed_req(&db, project_id, baseline_id, RequirementStatus::Confirmed).await;
@@ -151,7 +168,9 @@ async fn modify_confirmed_reopens_drafted_and_bumps_version() {
     let outcome = requirement_domain::write_requirement(
         &db,
         project_id,
-        WriteOp::Modify { requirement_id: rid },
+        WriteOp::Modify {
+            requirement_id: rid,
+        },
         payload("盘点改造"),
     )
     .await
@@ -167,7 +186,9 @@ async fn modify_confirmed_reopens_drafted_and_bumps_version() {
 /// （终态禁写的第一道防线：scope 守卫让已归档行连操作面都没有）
 #[tokio::test]
 async fn modify_or_retire_out_of_scope_target_is_not_found() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let baseline_id = seed_open_baseline(&db, project_id).await;
     let rid = seed_req(&db, project_id, baseline_id, RequirementStatus::Confirmed).await;
@@ -175,7 +196,9 @@ async fn modify_or_retire_out_of_scope_target_is_not_found() {
     // 定稿一版（条目 → baselined，脱离原基线 scope）并开新周期（有 open 基线）
     seed_all_artifacts(&db, project_id).await;
     crate::test::common::seed_all_closed_audit(&db, project_id, baseline_id).await;
-    baseline_domain::seal_baseline(&db, project_id, baseline_id).await.expect("定稿");
+    baseline_domain::seal_baseline(&db, project_id, baseline_id)
+        .await
+        .expect("定稿");
     baseline_domain::create_baseline(&db, project_id, "开新周期")
         .await
         .expect("新周期");
@@ -183,17 +206,24 @@ async fn modify_or_retire_out_of_scope_target_is_not_found() {
     let err = requirement_domain::write_requirement(
         &db,
         project_id,
-        WriteOp::Modify { requirement_id: rid },
+        WriteOp::Modify {
+            requirement_id: rid,
+        },
         payload("变更重开"),
     )
     .await
     .expect_err("baselined 行 Modify 应 NotFound");
-    assert!(matches!(err, WriteError::NotFound(id) if id == rid), "实际 {err:?}");
+    assert!(
+        matches!(err, WriteError::NotFound(id) if id == rid),
+        "实际 {err:?}"
+    );
 
     let err = requirement_domain::write_requirement(
         &db,
         project_id,
-        WriteOp::Retire { requirement_id: rid },
+        WriteOp::Retire {
+            requirement_id: rid,
+        },
         payload("停用已归档"),
     )
     .await
@@ -204,7 +234,9 @@ async fn modify_or_retire_out_of_scope_target_is_not_found() {
 /// Retire → deleted_at 置位 + items(retire)；只读列表过滤已删
 #[tokio::test]
 async fn retire_soft_deletes_and_registers() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let baseline_id = seed_open_baseline(&db, project_id).await;
     let rid = seed_req(&db, project_id, baseline_id, RequirementStatus::Confirmed).await;
@@ -212,7 +244,9 @@ async fn retire_soft_deletes_and_registers() {
     let outcome = requirement_domain::write_requirement(
         &db,
         project_id,
-        WriteOp::Retire { requirement_id: rid },
+        WriteOp::Retire {
+            requirement_id: rid,
+        },
         payload("停用旧条目"),
     )
     .await
@@ -234,7 +268,9 @@ async fn retire_soft_deletes_and_registers() {
 /// sources 为空 / rationale 为空 → MissingSource（Agent 通道 fail-fast）
 #[tokio::test]
 async fn empty_sources_or_rationale_rejected() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     seed_open_baseline(&db, project_id).await;
 
@@ -256,14 +292,18 @@ async fn empty_sources_or_rationale_rejected() {
 /// Modify/Retire 目标不存在或已删 → NotFound
 #[tokio::test]
 async fn modify_or_retire_missing_target_not_found() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     seed_open_baseline(&db, project_id).await;
 
     let err = requirement_domain::write_requirement(
         &db,
         project_id,
-        WriteOp::Modify { requirement_id: 999999 },
+        WriteOp::Modify {
+            requirement_id: 999999,
+        },
         payload("不存在"),
     )
     .await
@@ -276,7 +316,9 @@ async fn modify_or_retire_missing_target_not_found() {
 /// user_confirm：drafted→confirmed；已 confirmed 幂等原样返回；不落变更登记
 #[tokio::test]
 async fn user_confirm_transitions_and_is_idempotent() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let baseline_id = seed_open_baseline(&db, project_id).await;
     let rid = seed_req(&db, project_id, baseline_id, RequirementStatus::Drafted).await;
@@ -306,7 +348,9 @@ async fn user_confirm_transitions_and_is_idempotent() {
 /// user_rollback：confirmed→drafted version+1；drafted → NotConfirmed
 #[tokio::test]
 async fn user_rollback_requires_confirmed_state() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let baseline_id = seed_open_baseline(&db, project_id).await;
     let confirmed = seed_req(&db, project_id, baseline_id, RequirementStatus::Confirmed).await;
@@ -328,7 +372,9 @@ async fn user_rollback_requires_confirmed_state() {
 /// 登记 retire + before_version
 #[tokio::test]
 async fn user_retire_requires_rationale_and_exempts_sources() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let baseline_id = seed_open_baseline(&db, project_id).await;
     let rid = seed_req(&db, project_id, baseline_id, RequirementStatus::Confirmed).await;
@@ -337,7 +383,10 @@ async fn user_retire_requires_rationale_and_exempts_sources() {
     let err = requirement_domain::user_retire(&db, project_id, rid, "   ".to_string())
         .await
         .expect_err("空理由应拒绝");
-    assert!(matches!(err, UserOpError::RationaleRequired), "实际 {err:?}");
+    assert!(
+        matches!(err, UserOpError::RationaleRequired),
+        "实际 {err:?}"
+    );
 
     // 合法废弃：无 sources 也放行（用户通道豁免）
     let outcome = requirement_domain::user_retire(&db, project_id, rid, "客户不要了".to_string())
@@ -345,8 +394,15 @@ async fn user_retire_requires_rationale_and_exempts_sources() {
         .expect("废弃应成功");
     assert!(outcome.requirement.deleted_at.is_some());
     assert_eq!(outcome.item.operation.as_str(), "retire");
-    assert_eq!(outcome.item.rationale, "客户不要了", "人话理由落 baseline_items.rationale");
-    assert_eq!(outcome.item.before_version, Some(1), "retire 记 before_version");
+    assert_eq!(
+        outcome.item.rationale, "客户不要了",
+        "人话理由落 baseline_items.rationale"
+    );
+    assert_eq!(
+        outcome.item.before_version,
+        Some(1),
+        "retire 记 before_version"
+    );
 
     // 溯源链为空（豁免 sources 校验的证据）
     let sources = SrcEntity::find()
@@ -360,7 +416,9 @@ async fn user_retire_requires_rationale_and_exempts_sources() {
 /// 用户操作 scope 守卫：无 open 基线 → NoOpenBaseline；baselined 行 → NotFound
 #[tokio::test]
 async fn user_ops_respect_scope_guards() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let baseline_id = seed_open_baseline(&db, project_id).await;
     let rid = seed_req(&db, project_id, baseline_id, RequirementStatus::Confirmed).await;
@@ -368,18 +426,25 @@ async fn user_ops_respect_scope_guards() {
     // 无 open 基线（seal 后）→ NoOpenBaseline
     seed_all_artifacts(&db, project_id).await;
     crate::test::common::seed_all_closed_audit(&db, project_id, baseline_id).await;
-    baseline_domain::seal_baseline(&db, project_id, baseline_id).await.expect("定稿");
+    baseline_domain::seal_baseline(&db, project_id, baseline_id)
+        .await
+        .expect("定稿");
     let err = requirement_domain::user_confirm(&db, project_id, rid)
         .await
         .expect_err("无 open 基线应拒绝");
     assert!(matches!(err, UserOpError::NoOpenBaseline), "实际 {err:?}");
 
     // 开新周期（物化副本 confirmed 属 active）→ 原条目 baselined 越 scope → NotFound
-    let b2 = baseline_domain::create_baseline(&db, project_id, "新周期").await.expect("v2");
+    let b2 = baseline_domain::create_baseline(&db, project_id, "新周期")
+        .await
+        .expect("v2");
     let err = requirement_domain::user_confirm(&db, project_id, rid)
         .await
         .expect_err("baselined 行越 scope 应拒绝");
-    assert!(matches!(err, UserOpError::NotFound(id) if id == rid), "实际 {err:?}");
+    assert!(
+        matches!(err, UserOpError::NotFound(id) if id == rid),
+        "实际 {err:?}"
+    );
 
     // 副本（属 active 基线）可确认
     let copies = crate::shared::models::requirement::Entity::find()
@@ -396,7 +461,9 @@ async fn user_ops_respect_scope_guards() {
 /// 列表 scope：Active 只含 active（或最新）基线未删；Retired 只含已删行
 #[tokio::test]
 async fn list_views_scope_active_and_retired() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let b1 = seed_open_baseline(&db, project_id).await;
     let live = seed_req(&db, project_id, b1, RequirementStatus::Confirmed).await;

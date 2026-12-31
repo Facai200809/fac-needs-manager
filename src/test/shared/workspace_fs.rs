@@ -16,13 +16,17 @@ async fn write_read_list_roundtrip() {
     let ws = WorkspaceFs::open(&root, 42);
     ws.prepare().await.expect("prepare 应成功");
 
-    ws.write("docs/a/b.txt", b"hello fde").await.expect("写入应成功");
+    ws.write("docs/a/b.txt", b"hello fde")
+        .await
+        .expect("写入应成功");
     let bytes = ws.read("docs/a/b.txt").await.expect("读取应成功");
     assert_eq!(bytes, b"hello fde");
 
     let entries = ws.list().await.expect("list 应成功");
     assert!(
-        entries.iter().any(|e| e.path == "docs/a/b.txt" && !e.is_dir && e.size == 9),
+        entries
+            .iter()
+            .any(|e| e.path == "docs/a/b.txt" && !e.is_dir && e.size == 9),
         "list 应含写入文件: {:?}",
         entries
     );
@@ -37,7 +41,10 @@ async fn traversal_and_absolute_rejected() {
     ws.prepare().await.expect("prepare 应成功");
 
     assert!(ws.resolve("../escape.txt").is_err(), "../ 穿越应被拦截");
-    assert!(ws.resolve("a/../../escape.txt").is_err(), "多层 ../ 穿越应被拦截");
+    assert!(
+        ws.resolve("a/../../escape.txt").is_err(),
+        "多层 ../ 穿越应被拦截"
+    );
     assert!(ws.resolve("/etc/passwd").is_err(), "绝对路径应被拦截");
     assert!(ws.resolve("").is_err(), "空路径应被拦截");
     // 写入与读取同样被拦截

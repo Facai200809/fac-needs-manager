@@ -232,7 +232,8 @@ impl<'de> serde::Deserialize<'de> for LlmAdapter {
 
 impl LlmAdapter {
     /// 全部预设（前端下拉顺序与文案来源）
-    pub const ALL: &'static [LlmAdapter] = &[        LlmAdapter::OpenAi,
+    pub const ALL: &'static [LlmAdapter] = &[
+        LlmAdapter::OpenAi,
         LlmAdapter::Anthropic,
         LlmAdapter::Ollama,
         LlmAdapter::DeepSeek,
@@ -300,7 +301,10 @@ impl LlmAdapter {
 
     /// 通用协议适配器：genai 默认 endpoint 无业务意义，登记时必须提供 base_url
     pub fn requires_base_url(&self) -> bool {
-        matches!(self, LlmAdapter::OpenAi | LlmAdapter::Anthropic | LlmAdapter::Ollama)
+        matches!(
+            self,
+            LlmAdapter::OpenAi | LlmAdapter::Anthropic | LlmAdapter::Ollama
+        )
     }
 }
 

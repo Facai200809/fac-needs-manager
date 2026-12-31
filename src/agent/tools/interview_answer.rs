@@ -7,7 +7,7 @@
 
 use async_trait::async_trait;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::shared::models::base::now_millis;
 use crate::shared::models::interview_question_card::{
@@ -87,7 +87,12 @@ impl Tool for InterviewAnswer {
             Err(e) => return ToolResult::error(e),
         };
         if let Ok(run_id) = ctx.run_id() {
-            tracing::info!(project_id = ctx.project_id, run_id, count = answers.len(), "模型闭合访谈题卡");
+            tracing::info!(
+                project_id = ctx.project_id,
+                run_id,
+                count = answers.len(),
+                "模型闭合访谈题卡"
+            );
         }
 
         // 整批校验：任一卡不可闭合则整批拒绝（防半闭合态）

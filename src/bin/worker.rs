@@ -13,7 +13,7 @@ use tracing_subscriber::EnvFilter;
 
 use fde_needs_manager::agent::provider::LlmResolver;
 use fde_needs_manager::migration::Migrator;
-use fde_needs_manager::shared::config::{pg_url_without_stmt_cache, AppConfig};
+use fde_needs_manager::shared::config::{AppConfig, pg_url_without_stmt_cache};
 use fde_needs_manager::shared::models::base::init_snowflake;
 use fde_needs_manager::shared::queue::pg_queue;
 use fde_needs_manager::worker::run_loop;
@@ -47,7 +47,9 @@ async fn main() -> anyhow::Result<()> {
         .await?
         .is_none()
     {
-        tracing::warn!("llm_models 表为空：请经 /api/llm 登记 provider/model 或在 config.toml 种子后重启");
+        tracing::warn!(
+            "llm_models 表为空：请经 /api/llm 登记 provider/model 或在 config.toml 种子后重启"
+        );
     } else {
         tracing::info!("LLM 资源就绪（以数据库为真源）");
     }
@@ -63,8 +65,7 @@ async fn main() -> anyhow::Result<()> {
     let loop_handle = tokio::spawn(run_loop(deps, shutdown_rx));
 
     // SIGINT / SIGTERM 优雅退出
-    let mut sigterm =
-        tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
+    let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
     tokio::select! {
         _ = tokio::signal::ctrl_c() => {}
         _ = sigterm.recv() => {}

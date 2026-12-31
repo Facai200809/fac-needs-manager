@@ -76,7 +76,10 @@ fn build_prompt(input: &SummarizeInput<'_>) -> String {
         }
         None => p.push_str("## 既有纪要尾部\n（无，本片段是会议首段）\n\n"),
     }
-    p.push_str(&format!("## 待总结转写片段（片段序号 {}）\n", input.fragment_seq));
+    p.push_str(&format!(
+        "## 待总结转写片段（片段序号 {}）\n",
+        input.fragment_seq
+    ));
     p.push_str(input.fragment_text.trim());
     p
 }

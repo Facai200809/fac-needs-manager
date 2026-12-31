@@ -88,9 +88,12 @@ impl Session {
                 max_cost_cny: config.max_cost_cny,
                 cost_used: 0.0,
             },
-            workspace: crate::shared::workspace_fs::WorkspaceFs::open(&config.workspace_root, project_id)
-                .project_root()
-                .to_path_buf(),
+            workspace: crate::shared::workspace_fs::WorkspaceFs::open(
+                &config.workspace_root,
+                project_id,
+            )
+            .project_root()
+            .to_path_buf(),
             config,
             run_status: RunStatus::Running,
             suspended_calls: Vec::new(),

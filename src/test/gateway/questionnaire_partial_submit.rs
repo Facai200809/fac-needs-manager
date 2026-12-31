@@ -5,14 +5,14 @@
 
 use std::sync::Arc;
 
+use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use axum::Router;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
 use serde_json::json;
 use tower::ServiceExt;
 
-use crate::gateway::{build_router, AppState};
+use crate::gateway::{AppState, build_router};
 use crate::shared::models::agent_run::ActiveModel as RunActive;
 use crate::shared::models::base::{next_id, now_millis};
 use crate::shared::models::chat_message::{Column as MsgColumn, Entity as MsgEntity};
@@ -23,16 +23,15 @@ use crate::shared::models::questionnaire_item::{
 use crate::shared::models::questionnaire_round::{
     ActiveModel as RoundActive, Entity as RoundEntity, RoundStatus,
 };
-use crate::test::common::{connect_test_db, MockQueue};
+use crate::test::common::{MockQueue, connect_test_db};
 
 fn app(db: sea_orm::DatabaseConnection, queue: Arc<MockQueue>) -> Router {
     build_router(AppState {
         db,
         queue,
-        cfg: crate::test::common::test_cfg(std::env::temp_dir().join(format!(
-            "fde-q-partial-{}",
-            std::process::id()
-        ))),
+        cfg: crate::test::common::test_cfg(
+            std::env::temp_dir().join(format!("fde-q-partial-{}", std::process::id())),
+        ),
     })
 }
 
@@ -123,7 +122,9 @@ async fn submit(
         .await
         .expect("响应");
     let status = resp.status();
-    let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX).await.expect("体");
+    let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+        .await
+        .expect("体");
     let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap_or(json!(null));
     (status, body)
 }
@@ -131,7 +132,9 @@ async fn submit(
 /// 部分提交：202 + roundClosed=false，不入队不动 run，轮次保持 collecting
 #[tokio::test]
 async fn partial_submit_does_not_link_run() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let queue = Arc::new(MockQueue::new());
     let (project_id, round_id) = seed_round(&db, &["q1", "q2"], json!(["call-x"])).await;
     let router = app(db.clone(), queue.clone());
@@ -169,7 +172,9 @@ async fn partial_submit_does_not_link_run() {
 /// 缺失条目不再报错（条目级语义核心）；多余 key 仍 400；已终态条目 400
 #[tokio::test]
 async fn validation_chain_item_level_semantics() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, round_id) = seed_round(&db, &["q1", "q2"], json!(["call-x"])).await;
     let router = app(db.clone(), Arc::new(MockQueue::new()));
 
@@ -221,7 +226,9 @@ async fn validation_chain_item_level_semantics() {
 /// 整卷一次提交（前端旧调用形态 = 一次提交全部条目）→ 联动 + 对话投影落库
 #[tokio::test]
 async fn full_round_submit_projects_user_message_and_starts() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let queue = Arc::new(MockQueue::new());
     let (project_id, round_id) = seed_round(&db, &["q1", "q2"], json!(["call-x"])).await;
     let router = app(db.clone(), queue.clone());
@@ -244,7 +251,13 @@ async fn full_round_submit_projects_user_message_and_starts() {
     let jobs = queue.claim_all_for_test();
     assert_eq!(jobs.len(), 1);
     assert_eq!(jobs[0].1, "start");
-    assert!(jobs[0].2["content"].as_str().unwrap_or("").contains("问卷提交"), "投影文本");
+    assert!(
+        jobs[0].2["content"]
+            .as_str()
+            .unwrap_or("")
+            .contains("问卷提交"),
+        "投影文本"
+    );
     assert!(jobs[0].2["content"].as_str().unwrap_or("").contains("甲"));
 
     // 对话投影消息落库（真源是对话消息表）
@@ -260,7 +273,9 @@ async fn full_round_submit_projects_user_message_and_starts() {
 /// waiting run + 挂起集匹配 → decisions Resume 注入（双桥梁另一端）
 #[tokio::test]
 async fn waiting_run_with_matching_suspension_resumes() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let queue = Arc::new(MockQueue::new());
     let (project_id, round_id) = seed_round(&db, &["q1", "q2"], json!(["call-x"])).await;
     // waiting run，挂起调用含 call-x（与轮次 tool_use_ids 匹配）

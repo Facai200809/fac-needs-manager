@@ -14,10 +14,10 @@ use crate::shared::models::questionnaire_round::{
     ActiveModel as RoundActive, Column as RoundColumn, Entity as RoundEntity, RoundPurpose,
     RoundStatus,
 };
-use crate::worker::questionnaire::{
-    ensure_rounds_on_suspend, summarize_answered, QuestionDraft, SuspendContext, SuspendSnapshot,
-};
 use crate::test::common::connect_test_db;
+use crate::worker::questionnaire::{
+    QuestionDraft, SuspendContext, SuspendSnapshot, ensure_rounds_on_suspend, summarize_answered,
+};
 
 /// 两挂起调用三题的标准快照（call-a 两题 + call-b 一题，question_key 含缺省回退下标）
 fn snapshots_v1() -> Vec<SuspendSnapshot> {
@@ -61,7 +61,9 @@ fn snapshots_v1() -> Vec<SuspendSnapshot> {
 
 #[tokio::test]
 async fn suspend_creates_round_with_flat_items() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let run_id = next_id();
 
@@ -110,24 +112,49 @@ async fn suspend_creates_round_with_flat_items() {
     assert_eq!(keys, ["q1", "q2", "0"]);
 
     // 进度 0/3
-    let (answered, total) =
-        crate::worker::questionnaire::round_progress(&db, round.id).await.expect("进度");
+    let (answered, total) = crate::worker::questionnaire::round_progress(&db, round.id)
+        .await
+        .expect("进度");
     assert_eq!((answered, total), (0, 3));
 }
 
 #[tokio::test]
 async fn suspend_retry_is_idempotent() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let run_id = next_id();
 
-    ensure_rounds_on_suspend(&db, SuspendContext { project_id, run_id, batch: 1, turn: None, summary: None, purpose: RoundPurpose::Ask }, &snapshots_v1())
-        .await
-        .expect("首次出卷");
+    ensure_rounds_on_suspend(
+        &db,
+        SuspendContext {
+            project_id,
+            run_id,
+            batch: 1,
+            turn: None,
+            summary: None,
+            purpose: RoundPurpose::Ask,
+        },
+        &snapshots_v1(),
+    )
+    .await
+    .expect("首次出卷");
     // job 重试/重放：同 tool_use_ids 集合 → 不重复出卷
-    ensure_rounds_on_suspend(&db, SuspendContext { project_id, run_id, batch: 1, turn: None, summary: None, purpose: RoundPurpose::Ask }, &snapshots_v1())
-        .await
-        .expect("重放出卷");
+    ensure_rounds_on_suspend(
+        &db,
+        SuspendContext {
+            project_id,
+            run_id,
+            batch: 1,
+            turn: None,
+            summary: None,
+            purpose: RoundPurpose::Ask,
+        },
+        &snapshots_v1(),
+    )
+    .await
+    .expect("重放出卷");
 
     let rounds = RoundEntity::find()
         .filter(RoundColumn::RunId.eq(run_id))
@@ -139,13 +166,26 @@ async fn suspend_retry_is_idempotent() {
 
 #[tokio::test]
 async fn second_suspend_keeps_rounds_parallel_collecting() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let run_id = next_id();
 
-    ensure_rounds_on_suspend(&db, SuspendContext { project_id, run_id, batch: 1, turn: None, summary: None, purpose: RoundPurpose::Ask }, &snapshots_v1())
-        .await
-        .expect("第一次出卷");
+    ensure_rounds_on_suspend(
+        &db,
+        SuspendContext {
+            project_id,
+            run_id,
+            batch: 1,
+            turn: None,
+            summary: None,
+            purpose: RoundPurpose::Ask,
+        },
+        &snapshots_v1(),
+    )
+    .await
+    .expect("第一次出卷");
 
     // 同 run 二次 ask_user（ADR-010 多卷并行）：tool_use_ids 不同 → 新轮 collecting，
     // 旧轮保持 collecting 不被取代
@@ -161,9 +201,20 @@ async fn second_suspend_keeps_rounds_parallel_collecting() {
             display_options: None,
         }],
     }];
-    ensure_rounds_on_suspend(&db, SuspendContext { project_id, run_id, batch: 1, turn: None, summary: None, purpose: RoundPurpose::Ask }, &v2)
-        .await
-        .expect("第二次出卷");
+    ensure_rounds_on_suspend(
+        &db,
+        SuspendContext {
+            project_id,
+            run_id,
+            batch: 1,
+            turn: None,
+            summary: None,
+            purpose: RoundPurpose::Ask,
+        },
+        &v2,
+    )
+    .await
+    .expect("第二次出卷");
 
     let rounds = RoundEntity::find()
         .filter(RoundColumn::RunId.eq(run_id))
@@ -190,11 +241,18 @@ async fn second_suspend_keeps_rounds_parallel_collecting() {
 
 #[tokio::test]
 async fn summarize_answered_builds_digest_with_skip_marker() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
 
     // 无已提交轮次 → None
-    assert!(summarize_answered(&db, project_id).await.expect("摘要").is_none());
+    assert!(
+        summarize_answered(&db, project_id)
+            .await
+            .expect("摘要")
+            .is_none()
+    );
 
     let now = now_millis();
     let run_id = next_id();
@@ -217,7 +275,12 @@ async fn summarize_answered_builds_digest_with_skip_marker() {
     .await
     .expect("建轮次");
     for (key, text, status, answer) in [
-        ("q1", "部署环境？", ItemStatus::Answered, Some("政务云".to_string())),
+        (
+            "q1",
+            "部署环境？",
+            ItemStatus::Answered,
+            Some("政务云".to_string()),
+        ),
         ("q2", "预算范围？", ItemStatus::Skipped, None),
     ] {
         ItemActive {
@@ -249,7 +312,10 @@ async fn summarize_answered_builds_digest_with_skip_marker() {
         .expect("摘要")
         .expect("有已提交轮次应出摘要");
     assert!(digest.contains("部署环境？：政务云"), "答案行：{digest}");
-    assert!(digest.contains("预算范围？：（用户跳过）"), "skip 口径与 tool_result 一致：{digest}");
+    assert!(
+        digest.contains("预算范围？：（用户跳过）"),
+        "skip 口径与 tool_result 一致：{digest}"
+    );
     // 轮次 id 标注：Agent 溯源（requirement_write kind=questionnaire）的 ref_id 唯一来源
     assert!(
         digest.contains(&format!("【问卷轮 {round_id}】")),
@@ -260,66 +326,110 @@ async fn summarize_answered_builds_digest_with_skip_marker() {
 /// 快照带 display 字段（翻译者回填）→ display 三列落库（ADR-016）
 #[tokio::test]
 async fn suspend_writes_display_columns() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let run_id = next_id();
     let mut snaps = snapshots_v1();
     // 模拟 runner 翻译回填：逐题填 display（顺序 = 快照扁平化顺序）
     let translations = [
-        ("部署环境您打算怎么弄？", Some(vec!["装在自己服务器上", "直接用云上版本", "你帮我定"])),
+        (
+            "部署环境您打算怎么弄？",
+            Some(vec!["装在自己服务器上", "直接用云上版本", "你帮我定"]),
+        ),
         ("大概有多少人会一起用？", None),
-        ("预算这块您心里有个数吗？", Some(vec!["十万以内", "你帮我定"])),
+        (
+            "预算这块您心里有个数吗？",
+            Some(vec!["十万以内", "你帮我定"]),
+        ),
     ];
     let mut idx = 0usize;
     for snap in &mut snaps {
         for q in &mut snap.questions {
             q.display_text = Some(translations[idx].0.to_string());
-            q.display_options = translations[idx].1.as_ref().map(|o| {
-                o.iter().map(|s| s.to_string()).collect()
-            });
+            q.display_options = translations[idx]
+                .1
+                .as_ref()
+                .map(|o| o.iter().map(|s| s.to_string()).collect());
             idx += 1;
         }
     }
 
     ensure_rounds_on_suspend(
         &db,
-        SuspendContext { project_id, run_id, batch: 1, turn: None, summary: None, purpose: RoundPurpose::Ask },
+        SuspendContext {
+            project_id,
+            run_id,
+            batch: 1,
+            turn: None,
+            summary: None,
+            purpose: RoundPurpose::Ask,
+        },
         &snaps,
     )
     .await
     .expect("出卷");
 
     let items: Vec<_> = ItemEntity::find()
-        .filter(ItemColumn::RoundId.eq(
-            RoundEntity::find().filter(RoundColumn::RunId.eq(run_id)).one(&*db).await.expect("查轮次").expect("轮次存在").id,
-        ))
+        .filter(
+            ItemColumn::RoundId.eq(RoundEntity::find()
+                .filter(RoundColumn::RunId.eq(run_id))
+                .one(&*db)
+                .await
+                .expect("查轮次")
+                .expect("轮次存在")
+                .id),
+        )
         .all(&*db)
         .await
         .expect("查题目");
     let mut items = items;
     items.sort_by_key(|i| i.sort_order);
     assert_eq!(items.len(), 3);
-    assert_eq!(items[0].display_question.as_deref(), Some("部署环境您打算怎么弄？"));
     assert_eq!(
-        items[0].display_options.as_ref().and_then(|v| v.as_array()).map(|a| a.len()),
+        items[0].display_question.as_deref(),
+        Some("部署环境您打算怎么弄？")
+    );
+    assert_eq!(
+        items[0]
+            .display_options
+            .as_ref()
+            .and_then(|v| v.as_array())
+            .map(|a| a.len()),
         Some(3),
         "display_options 含逃生选项整组落库"
     );
-    assert_eq!(items[1].display_question.as_deref(), Some("大概有多少人会一起用？"));
+    assert_eq!(
+        items[1].display_question.as_deref(),
+        Some("大概有多少人会一起用？")
+    );
     assert!(items[1].display_options.is_none(), "无选项题仅落题面");
-    assert!(items.iter().all(|i| i.display_answer.is_none()), "出卷时答案列为空");
+    assert!(
+        items.iter().all(|i| i.display_answer.is_none()),
+        "出卷时答案列为空"
+    );
 }
 
 /// 翻译回退路径（display 全 None）→ display 列 NULL，前端 fallback 原版
 #[tokio::test]
 async fn suspend_without_translation_keeps_null() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = next_id();
     let run_id = next_id();
     // snapshots_v1 未回填 display（回退原版语义）
     ensure_rounds_on_suspend(
         &db,
-        SuspendContext { project_id, run_id, batch: 1, turn: None, summary: None, purpose: RoundPurpose::Ask },
+        SuspendContext {
+            project_id,
+            run_id,
+            batch: 1,
+            turn: None,
+            summary: None,
+            purpose: RoundPurpose::Ask,
+        },
         &snapshots_v1(),
     )
     .await

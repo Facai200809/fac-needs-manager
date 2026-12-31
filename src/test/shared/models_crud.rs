@@ -1,22 +1,24 @@
 //! models_crud：八表基本读写（FDE_TEST_DATABASE_URL 活体库）
 
-use serde_json::json;
 use sea_orm::{ActiveModelTrait, EntityTrait, Set};
+use serde_json::json;
 
 use crate::shared::models::agent_run;
 use crate::shared::models::agent_run_job::{ActiveModel as JobActive, JobKind, JobStatus};
-use crate::shared::models::baseline::{self, BaselineStatus};
 use crate::shared::models::base::{next_id, now_millis};
+use crate::shared::models::baseline::{self, BaselineStatus};
 use crate::shared::models::chat_message::{ActiveModel as MsgActive, MessageRole};
 use crate::shared::models::clarification::{ActiveModel as ClaActive, ClarificationStatus};
-use crate::shared::models::project::{ActiveModel as ProjActive};
+use crate::shared::models::project::ActiveModel as ProjActive;
 use crate::shared::models::requirement::{ActiveModel as ReqActive, RequirementStatus};
 use crate::shared::models::requirement_source::{ActiveModel as SrcActive, SourceKind};
 use crate::test::common::connect_test_db;
 
 #[tokio::test]
 async fn eight_tables_basic_crud() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let now = now_millis();
 
     // project
@@ -46,7 +48,9 @@ async fn eight_tables_basic_crud() {
         project_id: Set(proj.id),
         title: Set("进销存".to_string()),
         story: Set("作为仓库管理员，想要盘点库存，以便月底对账".to_string()),
-        acceptance_criteria: Set(json!([{ "given": "有库存", "when": "盘点", "then": "生成报告" }])),
+        acceptance_criteria: Set(
+            json!([{ "given": "有库存", "when": "盘点", "then": "生成报告" }]),
+        ),
         status: Set(RequirementStatus::Drafted),
         version: Set(1),
         baseline_id: Set(0),
@@ -163,11 +167,13 @@ async fn eight_tables_basic_crud() {
     assert_eq!(job.kind, JobKind::Start);
 
     // 关联查询：run 状态回写
-    let mut update = agent_run::ActiveModel::from(agent_run::Entity::find_by_id(run.id)
-        .one(&*db)
-        .await
-        .expect("查询 run")
-        .expect("run 存在"));
+    let mut update = agent_run::ActiveModel::from(
+        agent_run::Entity::find_by_id(run.id)
+            .one(&*db)
+            .await
+            .expect("查询 run")
+            .expect("run 存在"),
+    );
     update.status = Set("waiting".to_string());
     update.update(&*db).await.expect("更新 run 状态");
     let updated = agent_run::Entity::find_by_id(run.id)

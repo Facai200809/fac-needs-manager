@@ -9,7 +9,7 @@ use crate::agent::loop_engine::{Decision, LoopEngine, LoopOutcome};
 use crate::agent::session::{Session, SessionConfig};
 use crate::agent::store::RunStore;
 use crate::shared::models::agent_run::{self, Column};
-use crate::test::common::{connect_test_db, step_ask_user, step_text, MockProvider};
+use crate::test::common::{MockProvider, connect_test_db, step_ask_user, step_text};
 
 fn session_cfg(ws_root: std::path::PathBuf) -> SessionConfig {
     SessionConfig {
@@ -22,18 +22,30 @@ fn session_cfg(ws_root: std::path::PathBuf) -> SessionConfig {
 
 #[tokio::test]
 async fn suspend_persists_waiting_checkpoint_and_resumes() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let ws_root = std::env::temp_dir().join(format!("fde-loop-suspend-{}", std::process::id()));
 
-    let provider = Arc::new(MockProvider::new(vec![step_ask_user(), step_text("明白了，整理需求中")]));
+    let provider = Arc::new(MockProvider::new(vec![
+        step_ask_user(),
+        step_text("明白了，整理需求中"),
+    ]));
     let project_id = 991_001;
 
     // ── 第一轮：新 run → ask_user → Suspended ──
     let store = RunStore::new(&db, project_id, 3).await.expect("创建 run");
     let mut session = Session::new(project_id, session_cfg(ws_root.clone()), 3);
-    let engine = LoopEngine::new(provider.clone(), crate::agent::tools::ToolRegistry::v1(), Some(store.clone()))
-        .with_text_sink(Arc::new(|_, _| {}));
-    let first = engine.run(&mut session, "我要进销存").await.expect("第一轮");
+    let engine = LoopEngine::new(
+        provider.clone(),
+        crate::agent::tools::ToolRegistry::v1(),
+        Some(store.clone()),
+    )
+    .with_text_sink(Arc::new(|_, _| {}));
+    let first = engine
+        .run(&mut session, "我要进销存")
+        .await
+        .expect("第一轮");
     assert!(matches!(first, LoopOutcome::Suspended { .. }));
 
     // waiting checkpoint 已落库：run 行 + assistant(tool_use) 消息
@@ -58,7 +70,10 @@ async fn suspend_persists_waiting_checkpoint_and_resumes() {
         .await
         .expect("查询消息");
     assert_eq!(msgs.len(), 1, "只落 assistant 消息（挂起工具结果不落库）");
-    assert_eq!(msgs[0].role, crate::shared::models::chat_message::MessageRole::Assistant);
+    assert_eq!(
+        msgs[0].role,
+        crate::shared::models::chat_message::MessageRole::Assistant
+    );
     assert_eq!(msgs[0].run_id, Some(run.id));
     assert_eq!(msgs[0].batch, Some(3));
 
@@ -77,11 +92,15 @@ async fn suspend_persists_waiting_checkpoint_and_resumes() {
     // ── 第二轮：Resume（bind 既有 run）+ 决策 → completed ──
     let store2 = RunStore::bind(&db, project_id, run.id);
     let mut session2 = Session::new(project_id, session_cfg(ws_root.clone()), run.batch);
-    let engine = LoopEngine::new(provider.clone(), crate::agent::tools::ToolRegistry::v1(), Some(store2))
-        .with_decisions(vec![Decision {
-            tool_use_id: "call-1".to_string(),
-            value: Some("外部客户".to_string()),
-        }]);
+    let engine = LoopEngine::new(
+        provider.clone(),
+        crate::agent::tools::ToolRegistry::v1(),
+        Some(store2),
+    )
+    .with_decisions(vec![Decision {
+        tool_use_id: "call-1".to_string(),
+        value: Some("外部客户".to_string()),
+    }]);
     let second = engine.run(&mut session2, "").await.expect("第二轮");
     match second {
         LoopOutcome::Completed { text } => assert_eq!(text, "明白了，整理需求中"),

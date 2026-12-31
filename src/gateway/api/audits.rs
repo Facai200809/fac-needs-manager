@@ -4,17 +4,17 @@
 //! （审计演化可追溯，ADR-015"审计记录是溯源资产"）。驳回即 close_gap——
 //! 不引入独立"驳回"状态，note 即依据原文；close 后 gate 下次定稿判定生效。
 
+use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::Json;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder};
 
 use crate::gateway::AppState;
 use crate::shared::audit_domain::{self, DimensionAudit};
-use crate::shared::models::completeness_audit::{
-    self, Entity as AuditEntity, Model as AuditModel,
+use crate::shared::models::completeness_audit::{self, Entity as AuditEntity, Model as AuditModel};
+use crate::shared::models::gap_item::{
+    self, Entity as GapEntity, Model as GapModel, STATUS_CLOSED,
 };
-use crate::shared::models::gap_item::{self, Entity as GapEntity, Model as GapModel, STATUS_CLOSED};
 use crate::shared::schema::api::{AuditDto, CloseGapIn, DimensionAuditDto, GapDto};
 
 /// GET /api/projects/{id}/audits：审计列表（含 replaced 历史，created_at 降序）
@@ -64,7 +64,10 @@ pub async fn close_gap(
 ) -> Result<Json<GapDto>, (StatusCode, String)> {
     ensure_project(&state, project_id).await?;
     if input.note.trim().is_empty() {
-        return Err((StatusCode::BAD_REQUEST, "驳回依据（note）必填非空".to_string()));
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "驳回依据（note）必填非空".to_string(),
+        ));
     }
     let gap = GapEntity::find_by_id(gap_id)
         .filter(gap_item::Column::ProjectId.eq(project_id))
@@ -98,8 +101,8 @@ async fn assemble_audit(
     db: &DatabaseConnection,
     audit: &AuditModel,
 ) -> Result<AuditDto, (StatusCode, String)> {
-    let dims: Vec<DimensionAudit> = audit_domain::parse_audit_json(&audit.dimensions)
-        .map_err(internal_error)?;
+    let dims: Vec<DimensionAudit> =
+        audit_domain::parse_audit_json(&audit.dimensions).map_err(internal_error)?;
     let mut q = GapEntity::find()
         .filter(gap_item::Column::ProjectId.eq(audit.project_id))
         .to_owned();
@@ -133,9 +136,9 @@ async fn assemble_audit(
                                 && g.description == draft.description
                         })
                         .or_else(|| {
-                            gap_rows
-                                .iter()
-                                .find(|g| g.dimension == d.key && g.description == draft.description)
+                            gap_rows.iter().find(|g| {
+                                g.dimension == d.key && g.description == draft.description
+                            })
                         });
                     matched.map(to_gap_dto)
                 })
@@ -186,5 +189,8 @@ async fn ensure_project(state: &AppState, project_id: i64) -> Result<(), (Status
 }
 
 fn internal_error(e: impl std::fmt::Display) -> (StatusCode, String) {
-    (StatusCode::INTERNAL_SERVER_ERROR, format!("服务内部错误: {e}"))
+    (
+        StatusCode::INTERNAL_SERVER_ERROR,
+        format!("服务内部错误: {e}"),
+    )
 }

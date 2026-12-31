@@ -53,7 +53,9 @@ async fn seed_ask_card(db: &sea_orm::DatabaseConnection, project_id: i64, main: 
 /// 与工具内 i64 绑定保持一致。详见 docs/plans/020-interview-card-closure/review-report.md）
 #[tokio::test]
 async fn close_updates_row_with_answer_summary() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let card_id = seed_ask_card(&db, 1, "居民身份怎么确认？").await;
     let card_id2 = seed_ask_card(&db, 1, "数据要保留多久？").await;
 
@@ -68,7 +70,11 @@ async fn close_updates_row_with_answer_summary() {
         )
         .await;
     assert!(!out.is_error, "闭合应成功: {}", out.content);
-    assert!(out.content.contains("已闭合 2 张"), "汇总文案: {}", out.content);
+    assert!(
+        out.content.contains("已闭合 2 张"),
+        "汇总文案: {}",
+        out.content
+    );
 
     let row = CardEntity::find_by_id(card_id)
         .filter(CardColumn::ProjectId.eq(1i64))
@@ -77,22 +83,30 @@ async fn close_updates_row_with_answer_summary() {
         .unwrap()
         .unwrap();
     assert_eq!(row.status, CardStatus::Answered);
-    assert_eq!(row.answer_summary.as_deref(), Some("客户确认用微信授权登录"));
+    assert_eq!(
+        row.answer_summary.as_deref(),
+        Some("客户确认用微信授权登录")
+    );
     assert!(row.answered_at.is_some(), "answered_at 落库");
     // 摘要必填非空语义：summary 内容须来自输入（此处为模型带入的答案文本）
-    assert!(CardEntity::find()
-        .filter(CardColumn::ProjectId.eq(1))
-        .filter(CardColumn::Status.eq(CardStatus::Ask))
-        .all(&*db)
-        .await
-        .unwrap()
-        .is_empty(), "两张卡闭合后项目内无剩余 ask 卡");
+    assert!(
+        CardEntity::find()
+            .filter(CardColumn::ProjectId.eq(1))
+            .filter(CardColumn::Status.eq(CardStatus::Ask))
+            .all(&*db)
+            .await
+            .unwrap()
+            .is_empty(),
+        "两张卡闭合后项目内无剩余 ask 卡"
+    );
 }
 
 /// answer 缺失/空白 → 整批拒绝（答案摘要必填，不得留空）
 #[tokio::test]
 async fn blank_answer_rejects_whole_batch() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let card_id = seed_ask_card(&db, 3, "问题").await;
 
     let missing = InterviewAnswer
@@ -101,38 +115,59 @@ async fn blank_answer_rejects_whole_batch() {
     assert!(missing.is_error, "缺 answer 应报错");
 
     let blank = InterviewAnswer
-        .call(json!({"answers": [{"cardId": card_id, "answer": "   "}]}), &ctx(&db, 3))
+        .call(
+            json!({"answers": [{"cardId": card_id, "answer": "   "}]}),
+            &ctx(&db, 3),
+        )
         .await;
     assert!(blank.is_error, "answer 全空白应报错");
 
     // 整批拒绝：卡仍为 ask
-    let row = CardEntity::find_by_id(card_id).one(&*db).await.unwrap().unwrap();
+    let row = CardEntity::find_by_id(card_id)
+        .one(&*db)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(row.status, CardStatus::Ask, "拒绝时不得产生半闭合态");
 }
 
 /// cardId 不存在 / 他项目 → 拒绝；重复闭合 → 拒绝（终态不可撤销）
 #[tokio::test]
 async fn invalid_targets_and_double_close_rejected() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let card_id = seed_ask_card(&db, 4, "问题").await;
 
     let not_found = InterviewAnswer
-        .call(json!({"answers": [{"cardId": 111, "answer": "答案"}]}), &ctx(&db, 4))
+        .call(
+            json!({"answers": [{"cardId": 111, "answer": "答案"}]}),
+            &ctx(&db, 4),
+        )
         .await;
     assert!(not_found.is_error, "不存在的卡应拒绝");
 
     let cross_project = InterviewAnswer
-        .call(json!({"answers": [{"cardId": card_id, "answer": "答案"}]}), &ctx(&db, 999))
+        .call(
+            json!({"answers": [{"cardId": card_id, "answer": "答案"}]}),
+            &ctx(&db, 999),
+        )
         .await;
     assert!(cross_project.is_error, "他项目卡应拒绝");
 
     let ok = InterviewAnswer
-        .call(json!({"answers": [{"cardId": card_id, "answer": "答案"}]}), &ctx(&db, 4))
+        .call(
+            json!({"answers": [{"cardId": card_id, "answer": "答案"}]}),
+            &ctx(&db, 4),
+        )
         .await;
     assert!(!ok.is_error);
 
     let again = InterviewAnswer
-        .call(json!({"answers": [{"cardId": card_id, "answer": "再答一次"}]}), &ctx(&db, 4))
+        .call(
+            json!({"answers": [{"cardId": card_id, "answer": "再答一次"}]}),
+            &ctx(&db, 4),
+        )
         .await;
     assert!(again.is_error, "重复闭合应拒绝（已闭合终态）");
 }
@@ -140,7 +175,9 @@ async fn invalid_targets_and_double_close_rejected() {
 /// listen / wrap_up 卡不可闭合（无问题语义 / 结束卡）
 #[tokio::test]
 async fn listen_and_wrap_up_cards_not_closable() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     for (status, main) in [(CardStatus::Listen, ""), (CardStatus::WrapUp, "收尾文案")] {
         let id = CardActive {
             id: Set(next_id()),
@@ -159,7 +196,10 @@ async fn listen_and_wrap_up_cards_not_closable() {
         .unwrap()
         .id;
         let out = InterviewAnswer
-            .call(json!({"answers": [{"cardId": id, "answer": "答案"}]}), &ctx(&db, 5))
+            .call(
+                json!({"answers": [{"cardId": id, "answer": "答案"}]}),
+                &ctx(&db, 5),
+            )
             .await;
         assert!(out.is_error, "{status:?} 卡不应可闭合");
     }

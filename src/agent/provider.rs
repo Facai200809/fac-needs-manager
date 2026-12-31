@@ -8,16 +8,16 @@ use std::sync::Arc;
 use futures::stream::{Stream, StreamExt};
 use genai::adapter::AdapterKind;
 use genai::chat::{
-    ChatOptions, ChatRequest, ChatMessage as GenaiChatMessage, ChatStreamEvent, ContentPart,
-    MessageContent, StopReason as GenaiStopReason, Tool as GenaiTool,
-    ToolCall as GenaiToolCall, ToolResponse as GenaiToolResponse,
+    ChatMessage as GenaiChatMessage, ChatOptions, ChatRequest, ChatStreamEvent, ContentPart,
+    MessageContent, StopReason as GenaiStopReason, Tool as GenaiTool, ToolCall as GenaiToolCall,
+    ToolResponse as GenaiToolResponse,
 };
 use genai::resolver::{AuthData, AuthResolver, Endpoint};
 use genai::{Client, ModelIden, ServiceTarget};
 
+use crate::agent::tools::ToolSpec;
 /// genai 流事件封装所需的公共构造；适配器枚举来自 API 契约（schema::api::LlmAdapter）
 use crate::shared::schema::api::LlmAdapter;
-use crate::agent::tools::ToolSpec;
 use crate::shared::schema::chat::{
     ContentBlock, ConversationHistory, Message, MessageRole, ToolCall,
 };
@@ -88,9 +88,9 @@ impl GenaiProvider {
             let key = api_key.to_string();
             Client::builder()
                 .with_adapter_kind(adapter_kind)
-                .with_auth_resolver(AuthResolver::from_resolver_fn(
-                    move |_model: ModelIden| Ok(Some(AuthData::from_single(key.clone()))),
-                ))
+                .with_auth_resolver(AuthResolver::from_resolver_fn(move |_model: ModelIden| {
+                    Ok(Some(AuthData::from_single(key.clone())))
+                }))
                 .build()
         } else {
             let target = ServiceTarget {
@@ -318,12 +318,18 @@ impl LlmResolver {
         // 5. API Key：api_key_env 指定环境变量 > 库内明文
         let api_key = if let Some(env_name) = &provider_row.api_key_env {
             std::env::var(env_name).map_err(|_| {
-                anyhow::anyhow!("环境变量 {env_name} 未设置（provider {}）", provider_row.name)
+                anyhow::anyhow!(
+                    "环境变量 {env_name} 未设置（provider {}）",
+                    provider_row.name
+                )
             })?
         } else if let Some(key) = &provider_row.api_key {
             key.clone()
         } else {
-            anyhow::bail!("provider {} 未配置 api-key / api-key-env", provider_row.name);
+            anyhow::bail!(
+                "provider {} 未配置 api-key / api-key-env",
+                provider_row.name
+            );
         };
 
         let instance: Arc<dyn LlmProvider> = Arc::new(GenaiProvider::new(
@@ -375,7 +381,9 @@ fn convert_history_to_genai(history: &ConversationHistory, tools: &[ToolSpec]) -
                 messages.push(GenaiChatMessage::user(MessageContent::from_parts(parts)));
             }
             MessageRole::Assistant => {
-                messages.push(GenaiChatMessage::assistant(MessageContent::from_parts(parts)));
+                messages.push(GenaiChatMessage::assistant(MessageContent::from_parts(
+                    parts,
+                )));
             }
             MessageRole::Tool => {
                 messages.push(GenaiChatMessage::tool(MessageContent::from_parts(parts)));
@@ -405,14 +413,12 @@ fn convert_blocks_to_parts(blocks: &[ContentBlock]) -> Vec<ContentPart> {
             ContentBlock::Reasoning { reasoning } => {
                 ContentPart::ReasoningContent(reasoning.clone())
             }
-            ContentBlock::ToolUse { id, name, input } => {
-                ContentPart::ToolCall(GenaiToolCall {
-                    call_id: id.clone(),
-                    fn_name: name.clone(),
-                    fn_arguments: input.clone(),
-                    thought_signatures: None,
-                })
-            }
+            ContentBlock::ToolUse { id, name, input } => ContentPart::ToolCall(GenaiToolCall {
+                call_id: id.clone(),
+                fn_name: name.clone(),
+                fn_arguments: input.clone(),
+                thought_signatures: None,
+            }),
             ContentBlock::ToolResult {
                 tool_use_id,
                 content,

@@ -12,13 +12,15 @@
 
 use async_trait::async_trait;
 use sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::agent::auditor::{self, AuditOutcome};
 use crate::shared::audit_domain::{self, GateStatus};
 use crate::shared::baseline_domain;
-use crate::shared::events::{notify_event, RunEvent, EV_SEAL_BLOCKED};
-use crate::shared::models::questionnaire_round::{Column as RoundColumn, Entity as RoundEntity, RoundPurpose, RoundStatus};
+use crate::shared::events::{EV_SEAL_BLOCKED, RunEvent, notify_event};
+use crate::shared::models::questionnaire_round::{
+    Column as RoundColumn, Entity as RoundEntity, RoundPurpose, RoundStatus,
+};
 use crate::shared::models::requirement::Entity as ReqEntity;
 
 use super::{Tool, ToolContext, ToolResult, ToolSpec};
@@ -37,7 +39,8 @@ impl Tool for BaselineSeal {
                 对缺口发问卷确认）后可再次调用；审计通过但条目未全确认时，工具会向用户发出 \
                 前往需求确认的提示，你如实汇报并安静等待即可（确认权在人，禁止替用户确认）；\
                 审计通过则执行定稿事务（条目流转 + 快照冻结，周期定格）。\
-                用户尚未提交确认卷时调用会被拒绝——定稿权在用户。".to_string(),
+                用户尚未提交确认卷时调用会被拒绝——定稿权在用户。"
+                .to_string(),
             input_schema: json!({
                 "type": "object",
                 "properties": {}
@@ -118,7 +121,8 @@ impl Tool for BaselineSeal {
                     // 由模型消化（补条目或对缺口发问卷确认，发问卷是正常流程）后重调；
                     // 不触发 seal_blocked 卡片——卡片只服务 UnconfirmedItems（确认权在人）
                     let detail = if gaps.is_empty() {
-                        "完整性审计未全闭合且无未闭合缺口，请补充条目覆盖未闭合维度后重试".to_string()
+                        "完整性审计未全闭合且无未闭合缺口，请补充条目覆盖未闭合维度后重试"
+                            .to_string()
                     } else {
                         format!(
                             "存在 {} 个未闭合缺口：\n{}",

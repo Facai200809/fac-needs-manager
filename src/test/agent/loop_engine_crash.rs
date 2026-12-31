@@ -3,19 +3,21 @@
 
 use std::sync::Arc;
 
-use serde_json::json;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+use serde_json::json;
 
 use crate::agent::loop_engine::{LoopEngine, LoopOutcome};
 use crate::agent::session::{Session, SessionConfig};
 use crate::agent::store::{CheckpointDelta, RunStore, ToolExecRecord};
-use crate::shared::models::agent_run::{Column};
+use crate::shared::models::agent_run::Column;
 use crate::shared::schema::chat::{ContentBlock, Message, MessageRole};
-use crate::test::common::{connect_test_db, step_text, MockProvider};
+use crate::test::common::{MockProvider, connect_test_db, step_text};
 
 #[tokio::test]
 async fn restart_restores_coordinates_and_budget() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let ws_root = std::env::temp_dir().join(format!("fde-loop-crash-{}", std::process::id()));
     let project_id = 992_001;
 
@@ -59,9 +61,16 @@ async fn restart_restores_coordinates_and_budget() {
         },
         5, // 恢复时不归零：以 restore 为准
     );
-    let engine = LoopEngine::new(provider, crate::agent::tools::ToolRegistry::v1(), Some(store2));
+    let engine = LoopEngine::new(
+        provider,
+        crate::agent::tools::ToolRegistry::v1(),
+        Some(store2),
+    );
     let outcome = engine.run(&mut session, "").await.expect("续跑");
-    assert!(matches!(outcome, LoopOutcome::Completed { .. }), "应续跑完成");
+    assert!(
+        matches!(outcome, LoopOutcome::Completed { .. }),
+        "应续跑完成"
+    );
 
     // 坐标与预算不归零：batch 保持 5，turn = 1（恢复）+ 1（续跑），成本累计
     assert_eq!(session.start_batch, 5, "batch 不应归零");

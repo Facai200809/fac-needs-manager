@@ -14,9 +14,7 @@ use serde_json::Value;
 
 use crate::shared::events::notify_questionnaire_round;
 use crate::shared::models::questionnaire_item::ItemStatus;
-use crate::shared::questionnaire_domain::{
-    round_progress_of, AnswerSource, ItemClosure,
-};
+use crate::shared::questionnaire_domain::{AnswerSource, ItemClosure, round_progress_of};
 
 use super::{Tool, ToolContext, ToolResult, ToolSpec};
 
@@ -43,7 +41,9 @@ fn parse_answers(args: &Value) -> Result<Vec<(String, String)>, String> {
             .get("answer")
             .and_then(|v| v.as_str())
             .filter(|s| !s.trim().is_empty())
-            .ok_or(format!("answers[{i}] 缺 answer（代答必须给出答案，不得留空）"))?;
+            .ok_or(format!(
+                "answers[{i}] 缺 answer（代答必须给出答案，不得留空）"
+            ))?;
         out.push((key.to_string(), answer.to_string()));
     }
     Ok(out)
@@ -56,7 +56,8 @@ impl Tool for QuestionnaireAnswer {
             name: "questionnaire_answer".to_string(),
             description: "闭合未回答的问卷条目。当新进来的输入（如会议内容）已能回答某条 \
                 待澄清问题时调用，避免重复向用户提问。仅 status=unanswered 的条目可闭合，\
-                闭合不可撤销。答案必须直接来自输入内容，不得臆造。".to_string(),
+                闭合不可撤销。答案必须直接来自输入内容，不得臆造。"
+                .to_string(),
             input_schema: serde_json::json!({
                 "type": "object",
                 "properties": {
@@ -97,7 +98,12 @@ impl Tool for QuestionnaireAnswer {
             Err(e) => return ToolResult::error(e),
         };
         if let Ok(run_id) = ctx.run_id() {
-            tracing::info!(project_id = ctx.project_id, run_id, round_id, "模型代答闭合问卷条目");
+            tracing::info!(
+                project_id = ctx.project_id,
+                run_id,
+                round_id,
+                "模型代答闭合问卷条目"
+            );
         }
 
         let closures: Vec<ItemClosure> = answers
@@ -130,7 +136,11 @@ impl Tool for QuestionnaireAnswer {
             db,
             ctx.project_id,
             round_id,
-            if outcome.round_closed { "submitted" } else { "collecting" },
+            if outcome.round_closed {
+                "submitted"
+            } else {
+                "collecting"
+            },
             answered,
             total,
         )

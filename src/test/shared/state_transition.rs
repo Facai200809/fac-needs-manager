@@ -24,8 +24,11 @@ fn req_with(status: RequirementStatus) -> Model {
 /// 正向全链：drafted → confirmed → baselined（baselined 为终态）
 #[test]
 fn legal_path_full_flow() {
-    let r = transition(&req_with(RequirementStatus::Drafted), RequirementStatus::Confirmed)
-        .expect("drafted→confirmed 应合法");
+    let r = transition(
+        &req_with(RequirementStatus::Drafted),
+        RequirementStatus::Confirmed,
+    )
+    .expect("drafted→confirmed 应合法");
     let r = transition(&r, RequirementStatus::Baselined).expect("confirmed→baselined 应合法");
     assert_eq!(r.status, RequirementStatus::Baselined);
     assert_eq!(r.version, 1, "常规流转不变更版本");
@@ -66,7 +69,13 @@ fn baselined_is_terminal_no_outgoing_edges() {
 /// 非法跳转：drafted 直跳 baselined 必须经 confirmed
 #[test]
 fn illegal_jumps_rejected() {
-    assert!(transition(&req_with(RequirementStatus::Drafted), RequirementStatus::Baselined).is_err());
+    assert!(
+        transition(
+            &req_with(RequirementStatus::Drafted),
+            RequirementStatus::Baselined
+        )
+        .is_err()
+    );
 }
 
 /// 同状态重复流转幂等放行（confirm 接口天然幂等的前提）

@@ -12,12 +12,16 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use futures::StreamExt;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tokio::sync::mpsc;
 use tokio_stream::wrappers::ReceiverStream;
 
 use crate::gateway::AppState;
-use crate::shared::events::{EV_AGENT_DELTA, EV_AGENT_SUSPENDED, EV_ARTIFACT_UPDATED, EV_QUESTION_CARDS_CHANGED, EV_QUESTIONNAIRE_UPDATED, EV_REQUIREMENT_UPDATED, EV_RUN_FAILED, EV_RUN_FINISHED, EV_RUN_STARTED};
+use crate::shared::events::{
+    EV_AGENT_DELTA, EV_AGENT_SUSPENDED, EV_ARTIFACT_UPDATED, EV_QUESTION_CARDS_CHANGED,
+    EV_QUESTIONNAIRE_UPDATED, EV_REQUIREMENT_UPDATED, EV_RUN_FAILED, EV_RUN_FINISHED,
+    EV_RUN_STARTED,
+};
 use crate::shared::models::agent_run;
 use crate::shared::models::chat_message;
 
@@ -48,10 +52,12 @@ pub async fn stream(
     if let Some(last_id) = last_event_id {
         query = query.filter(chat_message::Column::Id.gt(last_id));
     }
-    let messages = query
-        .all(&state.db)
-        .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("回放历史失败: {e}")))?;
+    let messages = query.all(&state.db).await.map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("回放历史失败: {e}"),
+        )
+    })?;
 
     // ── 1+2. 历史回放（消息表 + 未完成 run 状态）──
     // 回放事件直接惰性拼接在实时流前面（不经过 mpsc channel）：
@@ -68,12 +74,10 @@ pub async fn stream(
             "turn": m.turn,
             "createdAt": m.created_at,
         });
-        replay.push(Ok(
-            Event::default()
-                .event("chat_message")
-                .id(m.id.to_string())
-                .data(data.to_string()),
-        ));
+        replay.push(Ok(Event::default()
+            .event("chat_message")
+            .id(m.id.to_string())
+            .data(data.to_string())));
     }
 
     let latest = agent_run::Entity::find()
@@ -82,24 +86,31 @@ pub async fn stream(
         .order_by_desc(agent_run::Column::Id)
         .one(&state.db)
         .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("查询 run 失败: {e}")))?;
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("查询 run 失败: {e}"),
+            )
+        })?;
     let latest_id = latest.as_ref().map(|r| r.id);
     if let Some(run) = latest {
         // 失败 run 带上原始报错（落库于 summary）：刷新后前端仍能还原错误详情
-        let error = if run.status == "failed" { run.summary.clone() } else { None };
-        replay.push(Ok(
-            Event::default().event("run_status").data(
-                json!({
-                    "runId": run.id,
-                    "status": run.status,
-                    "batch": run.batch,
-                    "turn": run.turn,
-                    "state": run.state,
-                    "error": error,
-                })
-                .to_string(),
-            ),
-        ));
+        let error = if run.status == "failed" {
+            run.summary.clone()
+        } else {
+            None
+        };
+        replay.push(Ok(Event::default().event("run_status").data(
+            json!({
+                "runId": run.id,
+                "status": run.status,
+                "batch": run.batch,
+                "turn": run.turn,
+                "state": run.state,
+                "error": error,
+            })
+            .to_string(),
+        )));
     }
 
     // batch=0 系统管线 run（ADR-021 原型）状态回放：聊天 run（batch≥1）按 batch
@@ -111,22 +122,29 @@ pub async fn stream(
         .order_by_desc(agent_run::Column::Id)
         .one(&state.db)
         .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("查询 run 失败: {e}")))?;
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("查询 run 失败: {e}"),
+            )
+        })?;
     if let Some(run) = proto_run.filter(|r| latest_id != Some(r.id)) {
-        let error = if run.status == "failed" { run.summary.clone() } else { None };
-        replay.push(Ok(
-            Event::default().event("run_status").data(
-                json!({
-                    "runId": run.id,
-                    "status": run.status,
-                    "batch": run.batch,
-                    "turn": run.turn,
-                    "state": run.state,
-                    "error": error,
-                })
-                .to_string(),
-            ),
-        ));
+        let error = if run.status == "failed" {
+            run.summary.clone()
+        } else {
+            None
+        };
+        replay.push(Ok(Event::default().event("run_status").data(
+            json!({
+                "runId": run.id,
+                "status": run.status,
+                "batch": run.batch,
+                "turn": run.turn,
+                "state": run.state,
+                "error": error,
+            })
+            .to_string(),
+        )));
     }
 
     // ── 3. LISTEN fde_events 实时推送（后台任务） ──
@@ -198,15 +216,17 @@ pub async fn stream(
                     out.push(Ok(ev));
                 }
                 out
-            })
-                as futures::future::BoxFuture<'static, Vec<Result<Event, Infallible>>>
+            }) as futures::future::BoxFuture<'static, Vec<Result<Event, Infallible>>>
         }),
     );
 
     // 回放段（惰性）+ 实时段（PgListener 后台任务经 channel 投递）拼接
     let stream = futures::stream::iter(replay).chain(ReceiverStream::new(rx));
-    Ok(Sse::new(stream)
-        .keep_alive(KeepAlive::new().interval(Duration::from_secs(15)).text("ping")))
+    Ok(Sse::new(stream).keep_alive(
+        KeepAlive::new()
+            .interval(Duration::from_secs(15))
+            .text("ping"),
+    ))
 }
 
 /// GET /api/mobile/projects/{id}/stream/questionnaires：问卷专用 SSE（ADR-017）
@@ -235,19 +255,25 @@ pub async fn questionnaire_stream(
         .order_by_asc(crate::shared::models::questionnaire_round::Column::Id)
         .all(&state.db)
         .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("回放问卷轮次失败: {e}")))?;
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("回放问卷轮次失败: {e}"),
+            )
+        })?;
     let mut replay: Vec<Result<Event, Infallible>> = Vec::new();
     for round in &rounds {
         let dto = crate::gateway::api::questionnaire::assemble_round(&state.db, round)
             .await
             .map_err(|(_, msg)| (StatusCode::INTERNAL_SERVER_ERROR, msg))?;
-        replay.push(Ok(
-            Event::default()
-                .event(EV_QUESTIONNAIRE_UPDATED)
-                .data(serde_json::to_string(&dto).map_err(|e| {
-                    (StatusCode::INTERNAL_SERVER_ERROR, format!("序列化轮次失败: {e}"))
-                })?),
-        ));
+        replay.push(Ok(Event::default().event(EV_QUESTIONNAIRE_UPDATED).data(
+            serde_json::to_string(&dto).map_err(|e| {
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    format!("序列化轮次失败: {e}"),
+                )
+            })?,
+        )));
     }
 
     let pool = state.db.get_postgres_connection_pool().clone();
@@ -265,12 +291,16 @@ pub async fn questionnaire_stream(
             let kind = kind.to_string();
             Box::pin(async move {
                 let round_id = payload.get("roundId").and_then(|v| v.as_i64())?;
-                let round = crate::shared::models::questionnaire_round::Entity::find_by_id(round_id)
-                    .filter(crate::shared::models::questionnaire_round::Column::ProjectId.eq(project_id))
-                    .one(&db)
-                    .await
-                    .ok()
-                    .flatten()?;
+                let round =
+                    crate::shared::models::questionnaire_round::Entity::find_by_id(round_id)
+                        .filter(
+                            crate::shared::models::questionnaire_round::Column::ProjectId
+                                .eq(project_id),
+                        )
+                        .one(&db)
+                        .await
+                        .ok()
+                        .flatten()?;
                 match crate::gateway::api::questionnaire::assemble_round(&db, &round).await {
                     Ok(dto) => {
                         let data = serde_json::to_string(&dto).ok()?;
@@ -281,8 +311,7 @@ pub async fn questionnaire_stream(
                         None
                     }
                 }
-            })
-                as futures::future::BoxFuture<'static, Option<Result<Event, Infallible>>>
+            }) as futures::future::BoxFuture<'static, Option<Result<Event, Infallible>>>
         }),
         // 重连后重发 collecting 轮快照（同回放段逻辑）
         Box::new(move || {
@@ -290,10 +319,14 @@ pub async fn questionnaire_stream(
             Box::pin(async move {
                 let mut out = Vec::new();
                 if let Ok(rounds) = crate::shared::models::questionnaire_round::Entity::find()
-                    .filter(crate::shared::models::questionnaire_round::Column::ProjectId.eq(project_id))
                     .filter(
-                        crate::shared::models::questionnaire_round::Column::Status
-                            .eq(crate::shared::models::questionnaire_round::RoundStatus::Collecting),
+                        crate::shared::models::questionnaire_round::Column::ProjectId
+                            .eq(project_id),
+                    )
+                    .filter(
+                        crate::shared::models::questionnaire_round::Column::Status.eq(
+                            crate::shared::models::questionnaire_round::RoundStatus::Collecting,
+                        ),
                     )
                     .order_by_asc(crate::shared::models::questionnaire_round::Column::CreatedAt)
                     .all(&db)
@@ -302,22 +335,25 @@ pub async fn questionnaire_stream(
                     for round in &rounds {
                         if let Ok(dto) =
                             crate::gateway::api::questionnaire::assemble_round(&db, round).await
-                            && let Ok(data) = serde_json::to_string(&dto) {
-                                out.push(Ok(Event::default()
-                                    .event(EV_QUESTIONNAIRE_UPDATED)
-                                    .data(data)));
-                            }
+                            && let Ok(data) = serde_json::to_string(&dto)
+                        {
+                            out.push(Ok(Event::default()
+                                .event(EV_QUESTIONNAIRE_UPDATED)
+                                .data(data)));
+                        }
                     }
                 }
                 out
-            })
-                as futures::future::BoxFuture<'static, Vec<Result<Event, Infallible>>>
+            }) as futures::future::BoxFuture<'static, Vec<Result<Event, Infallible>>>
         }),
     );
 
     let stream = futures::stream::iter(replay).chain(ReceiverStream::new(rx));
-    Ok(Sse::new(stream)
-        .keep_alive(KeepAlive::new().interval(Duration::from_secs(15)).text("ping")))
+    Ok(Sse::new(stream).keep_alive(
+        KeepAlive::new()
+            .interval(Duration::from_secs(15))
+            .text("ping"),
+    ))
 }
 
 /// GET /api/mobile/projects/{id}/stream/questions：题卡信号 SSE（ADR-018 决策 5
@@ -352,8 +388,11 @@ pub async fn question_card_stream(
     );
 
     let stream = ReceiverStream::new(rx);
-    Ok(Sse::new(stream)
-        .keep_alive(KeepAlive::new().interval(Duration::from_secs(15)).text("ping")))
+    Ok(Sse::new(stream).keep_alive(
+        KeepAlive::new()
+            .interval(Duration::from_secs(15))
+            .text("ping"),
+    ))
 }
 
 /// 通用 fde_events 监听后台任务（主 stream 与问卷专用流共用的循环体，原
@@ -367,8 +406,15 @@ fn spawn_fde_listener(
     project_id: i64,
     tx: mpsc::Sender<Result<Event, Infallible>>,
     kinds: &'static [&'static str],
-    on_event: impl Fn(&str, Value) -> futures::future::BoxFuture<'static, Option<Result<Event, Infallible>>> + Send + 'static,
-    on_reconnect: impl Fn() -> futures::future::BoxFuture<'static, Vec<Result<Event, Infallible>>> + Send + 'static,
+    on_event: impl Fn(
+        &str,
+        Value,
+    ) -> futures::future::BoxFuture<'static, Option<Result<Event, Infallible>>>
+    + Send
+    + 'static,
+    on_reconnect: impl Fn() -> futures::future::BoxFuture<'static, Vec<Result<Event, Infallible>>>
+    + Send
+    + 'static,
 ) {
     tokio::spawn(async move {
         let mut backoff = Duration::from_secs(1);

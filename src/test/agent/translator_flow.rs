@@ -8,9 +8,9 @@ use std::sync::Arc;
 use serde_json::json;
 
 use crate::agent::provider::StreamEvent;
-use crate::agent::translator::{translate_questions, SourceQuestion};
+use crate::agent::translator::{SourceQuestion, translate_questions};
 use crate::shared::models::base::next_id;
-use crate::test::common::{connect_test_db, step_text, MockProvider};
+use crate::test::common::{MockProvider, connect_test_db, step_text};
 
 /// 标准输入：一题带选项 + 一题无选项
 fn source_questions() -> Vec<SourceQuestion> {
@@ -45,10 +45,18 @@ fn translate_text(entries: &[(&str, &str, Option<Vec<&str>>)]) -> String {
 /// 翻译成功：输出与输入按下标一一对应，key 原样回传
 #[tokio::test]
 async fn translate_success_maps_one_to_one() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let mock = MockProvider::new(vec![step_text(&translate_text(&[
-        ("q1", "软件装在你们公司自己的服务器上，还是直接用我们云上的版本？",
-         Some(vec!["装在自己服务器上（私有化部署）", "直接用云上版本（SaaS）"])),
+        (
+            "q1",
+            "软件装在你们公司自己的服务器上，还是直接用我们云上的版本？",
+            Some(vec![
+                "装在自己服务器上（私有化部署）",
+                "直接用云上版本（SaaS）",
+            ]),
+        ),
         ("q2", "这块您打算大概花多少钱以内搞定？", None),
     ]))]);
     let llm = crate::test::common::test_resolver(&db, Arc::new(mock)).await;
@@ -61,7 +69,11 @@ async fn translate_success_maps_one_to_one() {
     assert_eq!(out[0].key, "q1");
     assert_eq!(out[1].key, "q2", "key 原样回传");
     assert_eq!(
-        out[0].display_options.as_ref().expect("有选项题出选项").len(),
+        out[0]
+            .display_options
+            .as_ref()
+            .expect("有选项题出选项")
+            .len(),
         2,
         "选项数与原版一致"
     );
@@ -71,7 +83,9 @@ async fn translate_success_maps_one_to_one() {
 /// 校验失败（题数不符）→ 带错误重试 2 次后 Ok(None)，不 Err
 #[tokio::test]
 async fn translate_validation_fail_retries_then_none() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     // 输入 2 题只回 1 题（两次都错）
     let bad = translate_text(&[("q1", "凑数题面", None)]);
     let mock = MockProvider::new(vec![step_text(&bad), step_text(&bad)]);
@@ -86,7 +100,9 @@ async fn translate_validation_fail_retries_then_none() {
 /// 有选项题末尾追加「你帮我定」逃生选项（原版长度+1）通过校验
 #[tokio::test]
 async fn translate_escape_option_allowed() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let src = vec![SourceQuestion {
         key: "q1".to_string(),
         text: "需要对接 ERP 吗？".to_string(),
@@ -113,7 +129,9 @@ async fn translate_escape_option_allowed() {
 /// 无选项题附选项 → 校验拒绝（两次重试耗尽回退）
 #[tokio::test]
 async fn translate_no_option_question_rejects_escape() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let src = vec![SourceQuestion {
         key: "q1".to_string(),
         text: "预算上限？".to_string(),
@@ -133,7 +151,9 @@ async fn translate_no_option_question_rejects_escape() {
 /// LLM 流失败 → Ok(None) 不 Err（翻译失败隐形回退，不 fail run）
 #[tokio::test]
 async fn translate_llm_failure_falls_back_none() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let mock = MockProvider::new(vec![vec![StreamEvent::Failed("模拟断流".to_string())]]);
     let llm = crate::test::common::test_resolver(&db, Arc::new(mock)).await;
 
@@ -146,7 +166,9 @@ async fn translate_llm_failure_falls_back_none() {
 /// 空题面集：直接 Some(空)（不发起 LLM 调用）
 #[tokio::test]
 async fn translate_empty_input_short_circuits() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let mock = MockProvider::new(vec![]);
     let llm = crate::test::common::test_resolver(&db, Arc::new(mock)).await;
 

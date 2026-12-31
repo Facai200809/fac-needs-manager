@@ -15,7 +15,7 @@ use crate::shared::models::questionnaire_round::{
     ActiveModel as RoundActive, Entity as RoundEntity, RoundStatus,
 };
 use crate::shared::questionnaire_domain::{
-    close_items, round_progress_of, AnswerSource, CloseItemsError, ItemClosure,
+    AnswerSource, CloseItemsError, ItemClosure, close_items, round_progress_of,
 };
 use crate::test::common::connect_test_db;
 
@@ -101,7 +101,9 @@ async fn item_status(
 /// 部分闭合：闭合一条后轮次仍 collecting，其余条目保持 unanswered
 #[tokio::test]
 async fn partial_closure_keeps_round_collecting() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, round_id) = seed_round(&db, &["q1", "q2"]).await;
     let outcome = close_items(
         &db,
@@ -132,7 +134,11 @@ async fn partial_closure_keeps_round_collecting() {
         .await
         .expect("查题目")
         .expect("题目存在");
-    assert_eq!(q2.status, ItemStatus::Unanswered, "未提交条目保持 unanswered");
+    assert_eq!(
+        q2.status,
+        ItemStatus::Unanswered,
+        "未提交条目保持 unanswered"
+    );
     // 附言落在闭合条目的 answer_text
     let q1 = ItemEntity::find()
         .filter(ItemColumn::ProjectId.eq(project_id))
@@ -147,7 +153,9 @@ async fn partial_closure_keeps_round_collecting() {
 /// 全终态自动收口：两条分两次闭合，第二次闭合后 round=submitted
 #[tokio::test]
 async fn full_closure_auto_submits_round() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, round_id) = seed_round(&db, &["q1", "q2"]).await;
     let first = close_items(
         &db,
@@ -197,7 +205,9 @@ async fn full_closure_auto_submits_round() {
 /// 终态拒绝：已闭合条目再次提交 → Err(TerminalItems) 且不覆盖原答案
 #[tokio::test]
 async fn terminal_item_rejects_reclosure() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, round_id) = seed_round(&db, &["q1", "q2"]).await;
     close_items(
         &db,
@@ -230,17 +240,26 @@ async fn terminal_item_rejects_reclosure() {
     )
     .await
     .expect_err("终态条目必须拒绝");
-    assert!(matches!(err, CloseItemsError::TerminalItems { .. }), "实际: {err:?}");
+    assert!(
+        matches!(err, CloseItemsError::TerminalItems { .. }),
+        "实际: {err:?}"
+    );
     assert_eq!(err.terminal_keys(), Some(["q1".to_string()].as_slice()));
 
     let (_, answer, _) = item_status(&db, project_id, "q1").await;
-    assert_eq!(answer.as_deref(), Some("原始答案"), "一次闭合永久生效，禁止覆盖");
+    assert_eq!(
+        answer.as_deref(),
+        Some("原始答案"),
+        "一次闭合永久生效，禁止覆盖"
+    );
 }
 
 /// skip 语义：skip 条目落 skipped、answer=None、来源强制 user
 #[tokio::test]
 async fn skip_item_marks_skipped_with_user_source() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, round_id) = seed_round(&db, &["q1"]).await;
     let outcome = close_items(
         &db,
@@ -267,7 +286,9 @@ async fn skip_item_marks_skipped_with_user_source() {
 /// 来源标记 meeting：close_items 正确落 answer_source（代答工具路径）
 #[tokio::test]
 async fn meeting_source_marked_on_item() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, round_id) = seed_round(&db, &["q1"]).await;
     close_items(
         &db,
@@ -302,7 +323,9 @@ async fn meeting_source_marked_on_item() {
 /// Meeting 来源不给答案（skip）→ Err(MeetingAnswerMissing)
 #[tokio::test]
 async fn meeting_source_requires_answer() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, round_id) = seed_round(&db, &["q1"]).await;
     let err = close_items(
         &db,
@@ -325,7 +348,9 @@ async fn meeting_source_requires_answer() {
 /// 非本项目的轮次 → Err(RoundNotFound)
 #[tokio::test]
 async fn round_of_other_project_rejected() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, round_id) = seed_round(&db, &["q1"]).await;
     let other = next_id();
     let err = close_items(
@@ -352,7 +377,9 @@ async fn round_of_other_project_rejected() {
 /// 未知 question_key → Err(UnknownKeys)（与 RoundNotFound 区分，不给模型误导文案）
 #[tokio::test]
 async fn unknown_key_rejected_with_unknown_keys_error() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, round_id) = seed_round(&db, &["q1"]).await;
     let err = close_items(
         &db,
@@ -369,7 +396,10 @@ async fn unknown_key_rejected_with_unknown_keys_error() {
     )
     .await
     .expect_err("未知 key 必须拒绝");
-    assert!(matches!(err, CloseItemsError::UnknownKeys { .. }), "实际: {err:?}");
+    assert!(
+        matches!(err, CloseItemsError::UnknownKeys { .. }),
+        "实际: {err:?}"
+    );
     // 存在条目未被动过
     let (status, _, _) = item_status(&db, project_id, "q1").await;
     assert_eq!(status, ItemStatus::Unanswered);

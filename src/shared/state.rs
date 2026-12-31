@@ -46,9 +46,7 @@ pub fn transition(
     next.status = to;
     // confirmed → drafted：变更重开触发新版本；其余流转版本不变
     // （版本号语义 = "内容变更次数 + 1"，与 baseline_items.before_version 对账口径一致）
-    if next.status == RequirementStatus::Drafted
-        && req.status == RequirementStatus::Confirmed
-    {
+    if next.status == RequirementStatus::Drafted && req.status == RequirementStatus::Confirmed {
         next.version += 1;
     }
     Ok(next)

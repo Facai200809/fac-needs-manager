@@ -38,7 +38,10 @@ impl Tool for BaselineQuery {
             Ok(db) => db,
             Err(e) => return ToolResult::error(e),
         };
-        let scope = args.get("scope").and_then(|v| v.as_str()).unwrap_or("active");
+        let scope = args
+            .get("scope")
+            .and_then(|v| v.as_str())
+            .unwrap_or("active");
         match scope {
             "active" => match baseline_domain::active_baseline(db, ctx.project_id).await {
                 Ok(Some(b)) => {

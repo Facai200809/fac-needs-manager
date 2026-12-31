@@ -9,7 +9,9 @@ use sea_orm::entity::prelude::*;
 /// 题卡状态（TEXT 列 snake_case）：ask/listen/wrap_up 是发出态，answered 是
 /// 唯一可达终态（仅 interview_answer 工具可达，与 questionnaire_items 的
 /// unanswered→answered 同构）
-#[derive(Debug, Clone, PartialEq, Eq, EnumIter, DeriveActiveEnum, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, PartialEq, Eq, EnumIter, DeriveActiveEnum, serde::Serialize, serde::Deserialize,
+)]
 #[sea_orm(rs_type = "String", db_type = "String(StringLen::None)")]
 #[serde(rename_all = "snake_case")]
 pub enum CardStatus {

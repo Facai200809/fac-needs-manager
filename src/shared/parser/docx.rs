@@ -32,8 +32,8 @@ impl DocumentParser for DocxParser {
 
 /// 解析 docx 字节流（同步）：读 zip 内 word/document.xml，提取全部 `<w:t>` 文本
 fn parse_docx_bytes(bytes: &[u8], rel: &str) -> anyhow::Result<String> {
-    let mut archive =
-        zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| anyhow::anyhow!("打开 {rel} 失败: {e}"))?;
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes))
+        .map_err(|e| anyhow::anyhow!("打开 {rel} 失败: {e}"))?;
     let mut xml = String::new();
     {
         let mut entry = archive
@@ -49,7 +49,9 @@ fn parse_docx_bytes(bytes: &[u8], rel: &str) -> anyhow::Result<String> {
         let after_tag = &rest[start..];
         let Some(gt) = after_tag.find('>') else { break };
         let body = &after_tag[gt + 1..];
-        let Some(end) = body.find("</w:t>") else { break };
+        let Some(end) = body.find("</w:t>") else {
+            break;
+        };
         out.push_str(&body[..end]);
         rest = &body[end..];
     }

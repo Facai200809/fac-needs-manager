@@ -16,12 +16,10 @@ use serde_json::Value;
 
 use crate::shared::baseline_domain::{self, BaselineError};
 use crate::shared::models::base::{next_id, now_millis};
-use crate::shared::models::baseline_item::{self, ChangeOp};
 use crate::shared::models::baseline::Model as BaselineModel;
+use crate::shared::models::baseline_item::{self, ChangeOp};
 use crate::shared::models::requirement::{self, RequirementStatus};
-use crate::shared::models::requirement_source::{
-    self, ActiveModel as SourceActive, SourceKind,
-};
+use crate::shared::models::requirement_source::{self, ActiveModel as SourceActive, SourceKind};
 use crate::shared::schema::api::RequirementOut;
 use crate::shared::state;
 
@@ -186,7 +184,14 @@ pub async fn write_requirement(
             (updated, ChangeOp::Modify, before_version)
         }
         WriteOp::Retire { requirement_id } => {
-            let retired = retire_in_tx(&tx, project_id, requirement_id, active.id, &payload.rationale).await?;
+            let retired = retire_in_tx(
+                &tx,
+                project_id,
+                requirement_id,
+                active.id,
+                &payload.rationale,
+            )
+            .await?;
             let before_version = Some(retired.version);
             (retired, ChangeOp::Retire, before_version)
         }
@@ -335,7 +340,12 @@ pub async fn user_confirm(
     }
     .update(db)
     .await?;
-    tracing::info!(project_id, requirement_id, baseline_id = active.baseline_id, "条目已确认");
+    tracing::info!(
+        project_id,
+        requirement_id,
+        baseline_id = active.baseline_id,
+        "条目已确认"
+    );
     Ok(updated)
 }
 
@@ -360,7 +370,12 @@ pub async fn user_rollback(
     }
     .update(db)
     .await?;
-    tracing::info!(project_id, requirement_id, baseline_id = active.baseline_id, "条目已回退待确认");
+    tracing::info!(
+        project_id,
+        requirement_id,
+        baseline_id = active.baseline_id,
+        "条目已回退待确认"
+    );
     Ok(updated)
 }
 
@@ -392,7 +407,12 @@ pub async fn user_retire(
         .await?
         .ok_or_else(|| sea_orm::DbErr::Custom("变更登记行缺失".to_string()))?;
 
-    tracing::info!(project_id, requirement_id, baseline_id = active.id, "条目已废弃");
+    tracing::info!(
+        project_id,
+        requirement_id,
+        baseline_id = active.id,
+        "条目已废弃"
+    );
     Ok(WriteOutcome {
         requirement: retired,
         item,
@@ -454,13 +474,15 @@ pub async fn list_requirements(
 ) -> Result<Vec<RequirementOut>, WriteError> {
     let rows = match view {
         RequirementView::Active => match baseline_id {
-            Some(bid) => requirement::Entity::find()
-                .filter(requirement::Column::ProjectId.eq(project_id))
-                .filter(requirement::Column::BaselineId.eq(bid))
-                .filter(requirement::Column::DeletedAt.is_null())
-                .order_by_asc(requirement::Column::CreatedAt)
-                .all(db)
-                .await?,
+            Some(bid) => {
+                requirement::Entity::find()
+                    .filter(requirement::Column::ProjectId.eq(project_id))
+                    .filter(requirement::Column::BaselineId.eq(bid))
+                    .filter(requirement::Column::DeletedAt.is_null())
+                    .order_by_asc(requirement::Column::CreatedAt)
+                    .all(db)
+                    .await?
+            }
             None => list_active_requirements(db, project_id, None).await?,
         },
         RequirementView::Retired => {

@@ -4,10 +4,10 @@
 //! 同项目互斥天然保证同项目任务串行，后触发排队。预览不用 ServeDir：逐文件读
 //! bytes 走 WorkspaceFs 才有统一前缀校验与项目隔离（domain-extra-rule §2）。
 
+use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use axum::Json;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 
 use crate::gateway::AppState;
@@ -34,7 +34,12 @@ pub async fn generate_prototype(
     project::Entity::find_by_id(project_id)
         .one(&state.db)
         .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("查询项目失败: {e}")))?
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("查询项目失败: {e}"),
+            )
+        })?
         .ok_or_else(|| (StatusCode::NOT_FOUND, format!("项目 {project_id} 不存在")))?;
 
     // 目标基线解析：显式指定必须为该项目 sealed 基线（历史基线合法——前端版本切换
@@ -45,7 +50,12 @@ pub async fn generate_prototype(
             .filter(baseline::Column::Status.eq(baseline::BaselineStatus::Sealed))
             .one(&state.db)
             .await
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("查询基线失败: {e}")))?
+            .map_err(|e| {
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    format!("查询基线失败: {e}"),
+                )
+            })?
             .ok_or_else(|| {
                 (
                     StatusCode::BAD_REQUEST,
@@ -54,7 +64,12 @@ pub async fn generate_prototype(
             })?,
         None => baseline_domain::latest_sealed_baseline(&state.db, project_id)
             .await
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("查询基线失败: {e}")))?
+            .map_err(|e| {
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    format!("查询基线失败: {e}"),
+                )
+            })?
             .ok_or_else(|| {
                 (
                     StatusCode::BAD_REQUEST,
@@ -102,7 +117,12 @@ pub async fn preview_artifact_dir(
         .filter(artifact::Column::ProjectId.eq(project_id))
         .one(&state.db)
         .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("查询产物失败: {e}")))?
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("查询产物失败: {e}"),
+            )
+        })?
         .filter(|r| r.artifact_type == ArtifactType::Prototype)
         .ok_or_else(|| (StatusCode::NOT_FOUND, format!("原型 {artifact_id} 不存在")))?;
 
@@ -132,9 +152,5 @@ pub async fn preview_artifact_dir(
     } else {
         content_type.to_string()
     };
-    Ok((
-        [(axum::http::header::CONTENT_TYPE, content_type)],
-        bytes,
-    )
-        .into_response())
+    Ok(([(axum::http::header::CONTENT_TYPE, content_type)], bytes).into_response())
 }

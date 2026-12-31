@@ -48,9 +48,7 @@ impl MigrationTrait for Migration {
         //    origin_id：首行 = 自身 id
         manager
             .get_connection()
-            .execute_unprepared(
-                "UPDATE requirements SET origin_id = id WHERE origin_id = 0",
-            )
+            .execute_unprepared("UPDATE requirements SET origin_id = id WHERE origin_id = 0")
             .await?;
         //    status：raw/clarifying 语义已废弃，兜底刷成 drafted
         manager

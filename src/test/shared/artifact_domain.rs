@@ -10,9 +10,9 @@
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 
 use crate::shared::artifact_domain::{self, ArtifactError, RegisterInput};
-use crate::shared::models::artifact::{Entity as ArtifactEntity, ArtifactType};
-use crate::shared::models::base::next_id;
 use crate::shared::baseline_domain;
+use crate::shared::models::artifact::{ArtifactType, Entity as ArtifactEntity};
+use crate::shared::models::base::next_id;
 use crate::shared::workspace_fs::WorkspaceFs;
 use crate::test::common::{connect_test_db, seed_all_artifacts};
 
@@ -29,7 +29,9 @@ fn test_ws(project_id: i64) -> WorkspaceFs {
 /// 无 open 基线（从未开周期）→ NoOpenBaseline
 #[tokio::test]
 async fn register_without_any_baseline_rejects() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = pid();
     let ws = test_ws(project_id);
 
@@ -50,7 +52,9 @@ async fn register_without_any_baseline_rejects() {
 /// 登记：源文件搬运到 artifacts/{type_dir}/{日期}-baseline{n}.{ext}，源文件删除
 #[tokio::test]
 async fn register_moves_source_and_inserts_row() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = pid();
     let ws = test_ws(project_id);
     baseline_domain::ensure_initial_baseline(&*db, project_id)
@@ -86,14 +90,19 @@ async fn register_moves_source_and_inserts_row() {
         !ws.exists("docs/srs.md").await.expect("探测源"),
         "源文件应被搬运删除"
     );
-    assert!(ws.exists(&m.relative_path).await.expect("探测目标"), "目标文件存在");
+    assert!(
+        ws.exists(&m.relative_path).await.expect("探测目标"),
+        "目标文件存在"
+    );
 }
 
 /// md 展示名摘取：AI 生成的真实标题（含全角括号/版本号）直接成为 file_name，
 /// 避免同类型产物全部同名；无标题文档回退类型标签
 #[tokio::test]
 async fn register_md_file_name_uses_document_title() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = pid();
     let ws = test_ws(project_id);
     baseline_domain::ensure_initial_baseline(&*db, project_id)
@@ -121,12 +130,9 @@ async fn register_md_file_name_uses_document_title() {
     assert_eq!(m1.file_name, "验收标准文档（Gherkin，V2.2 细化版）");
 
     // 首个非空行不是标题 → 不拿正文当标题，回退类型标签
-    ws.write(
-        "d2.md",
-        "正文第一句不是标题\n\n# 后面的标题不算".as_bytes(),
-    )
-    .await
-    .expect("写源2");
+    ws.write("d2.md", "正文第一句不是标题\n\n# 后面的标题不算".as_bytes())
+        .await
+        .expect("写源2");
     let (m2, _) = artifact_domain::register_artifact(
         &db,
         &ws,
@@ -144,14 +150,18 @@ async fn register_md_file_name_uses_document_title() {
 /// 同 (基线,类型) 二次登记 → 覆盖：登记行路径更新 + 新文件替换 + 无新行
 #[tokio::test]
 async fn register_same_type_overwrites_without_new_row() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = pid();
     let ws = test_ws(project_id);
     baseline_domain::ensure_initial_baseline(&*db, project_id)
         .await
         .expect("基线 #1");
 
-    ws.write("drafts/v1.md", "第一版".as_bytes()).await.expect("写源1");
+    ws.write("drafts/v1.md", "第一版".as_bytes())
+        .await
+        .expect("写源1");
     let (first, _) = artifact_domain::register_artifact(
         &db,
         &ws,
@@ -164,7 +174,9 @@ async fn register_same_type_overwrites_without_new_row() {
     .await
     .expect("首次登记");
 
-    ws.write("drafts/v2.md", "第二版".as_bytes()).await.expect("写源2");
+    ws.write("drafts/v2.md", "第二版".as_bytes())
+        .await
+        .expect("写源2");
     let (second, _) = artifact_domain::register_artifact(
         &db,
         &ws,
@@ -193,7 +205,9 @@ async fn register_same_type_overwrites_without_new_row() {
 /// sealed 基线 → register 一律 BaselineSealed（含对新类型的首次登记）
 #[tokio::test]
 async fn register_after_seal_is_frozen() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = pid();
     let ws = test_ws(project_id);
     let b = baseline_domain::ensure_initial_baseline(&*db, project_id)
@@ -205,7 +219,9 @@ async fn register_after_seal_is_frozen() {
         .await
         .expect("定稿");
 
-    ws.write("docs/prd.md", b"PRD".as_slice()).await.expect("写源");
+    ws.write("docs/prd.md", b"PRD".as_slice())
+        .await
+        .expect("写源");
     let err = artifact_domain::register_artifact(
         &db,
         &ws,
@@ -223,7 +239,9 @@ async fn register_after_seal_is_frozen() {
 /// 源文件不存在 → SourceMissing；越界路径 → InvalidPath
 #[tokio::test]
 async fn register_rejects_missing_source_and_escape_path() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = pid();
     let ws = test_ws(project_id);
     baseline_domain::ensure_initial_baseline(&*db, project_id)
@@ -241,7 +259,10 @@ async fn register_rejects_missing_source_and_escape_path() {
     )
     .await
     .expect_err("源不存在应拒绝");
-    assert!(matches!(err, ArtifactError::SourceMissing(_)), "实际 {err:?}");
+    assert!(
+        matches!(err, ArtifactError::SourceMissing(_)),
+        "实际 {err:?}"
+    );
 
     let err = artifact_domain::register_artifact(
         &db,
@@ -260,7 +281,9 @@ async fn register_rejects_missing_source_and_escape_path() {
 /// list_artifacts 联查 baseline_version_no 正确（updated_at 降序）
 #[tokio::test]
 async fn list_joins_baseline_version_no() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = pid();
     let ws = test_ws(project_id);
     let b1 = baseline_domain::ensure_initial_baseline(&*db, project_id)
@@ -268,7 +291,9 @@ async fn list_joins_baseline_version_no() {
         .expect("基线 #1");
     seed_all_artifacts(&db, project_id).await;
     crate::test::common::seed_all_closed_audit(&db, project_id, b1.id).await;
-    baseline_domain::seal_baseline(&db, project_id, b1.id).await.expect("定稿 v1");
+    baseline_domain::seal_baseline(&db, project_id, b1.id)
+        .await
+        .expect("定稿 v1");
     let _b2 = baseline_domain::create_baseline(&db, project_id, "第二周期")
         .await
         .expect("开 v2");
@@ -298,7 +323,9 @@ async fn list_joins_baseline_version_no() {
     .await
     .expect("登记用例集");
 
-    let list = artifact_domain::list_artifacts(&db, project_id).await.expect("列表");
+    let list = artifact_domain::list_artifacts(&db, project_id)
+        .await
+        .expect("列表");
     // v1 周期产物种子 5 行（守卫 fixture 登记）+ 本周期登记 2 行
     assert_eq!(list.len(), 7);
     let srs_out = list.iter().find(|a| a.id == srs.id).expect("srs 行");

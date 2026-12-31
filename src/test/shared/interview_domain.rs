@@ -4,15 +4,20 @@
 use serde_json::json;
 
 use crate::shared::interview_domain::{
-    self, calibrate_speakers, card_row_new_values, card_row_to_dto, parse_card_text,
-    parse_question_card, render_fragment_turn, QuestionCard, QuestionCardStatus, SegmentRef,
-    FRAGMENT_TURN_PREFIX, QUESTION_CARD_KIND,
+    self, FRAGMENT_TURN_PREFIX, QUESTION_CARD_KIND, QuestionCard, QuestionCardStatus, SegmentRef,
+    calibrate_speakers, card_row_new_values, card_row_to_dto, parse_card_text, parse_question_card,
+    render_fragment_turn,
 };
 use crate::shared::models::interview_question_card::CardStatus;
 use crate::shared::models::meeting_fragment::Model as FragmentModel;
 
 /// 构造片段行（segments 可选）
-fn fragment(id: i64, seq: i32, content: &str, segments: Option<serde_json::Value>) -> FragmentModel {
+fn fragment(
+    id: i64,
+    seq: i32,
+    content: &str,
+    segments: Option<serde_json::Value>,
+) -> FragmentModel {
     FragmentModel {
         id,
         project_id: 1,
@@ -83,10 +88,15 @@ fn parse_card_text_requires_kind_marker() {
 /// 片段渲染（未校准）：原样 ASR 标签 + [fragment:id] 标注 + 模板前缀锚点
 #[test]
 fn render_fragment_turn_uncalibrated_keeps_raw_labels() {
-    let f = fragment(42, 3, "全量拼接文本", Some(json!([
-        {"speaker": "用户A", "start": 10, "end": 20, "text": "这个报表系统大概什么时候能用？"},
-        {"speaker": "用户B", "start": 21, "end": 30, "text": "我们生产部每天都要看产量"},
-    ])));
+    let f = fragment(
+        42,
+        3,
+        "全量拼接文本",
+        Some(json!([
+            {"speaker": "用户A", "start": 10, "end": 20, "text": "这个报表系统大概什么时候能用？"},
+            {"speaker": "用户B", "start": 21, "end": 30, "text": "我们生产部每天都要看产量"},
+        ])),
+    );
     let out = render_fragment_turn(&f, None);
     assert!(out.starts_with(FRAGMENT_TURN_PREFIX), "模板前缀是折叠锚点");
     assert!(out.contains("[fragment:42]"));
@@ -97,10 +107,15 @@ fn render_fragment_turn_uncalibrated_keeps_raw_labels() {
 /// 片段渲染（已校准）：FDE 标签映射为客户经理(FDE)，其余映射为客户
 #[test]
 fn render_fragment_turn_calibrated_maps_roles() {
-    let f = fragment(7, 1, "", Some(json!([
-        {"speaker": "用户A", "start": 0, "end": 10, "text": "请问贵厂的产量怎么统计？"},
-        {"speaker": "用户B", "start": 11, "end": 20, "text": "生产部月底汇总"},
-    ])));
+    let f = fragment(
+        7,
+        1,
+        "",
+        Some(json!([
+            {"speaker": "用户A", "start": 0, "end": 10, "text": "请问贵厂的产量怎么统计？"},
+            {"speaker": "用户B", "start": 11, "end": 20, "text": "生产部月底汇总"},
+        ])),
+    );
     let map = json!({"fde": ["用户A"], "customers": ["用户B"]});
     let out = render_fragment_turn(&f, Some(&map));
     assert!(out.contains("客户经理(FDE)：请问贵厂的产量怎么统计？"));
@@ -122,8 +137,14 @@ fn calibrate_hits_matching_segment() {
     // 题卡原文 vs 照读分段存在标点/语气词差异，归一化后 LCS 相似度应过阈值
     let card = "这个系统的月产量数据，是由谁负责统计的呢？比如生产部还是人事行政？";
     let candidates = vec![
-        SegmentRef { speaker: "用户A".into(), text: "嗯……这个系统的月产量数据，是由谁负责统计的呢，比如生产部还是人事行政".into() },
-        SegmentRef { speaker: "用户B".into(), text: "生产部每天都要看产量的，月底汇总给厂长".into() },
+        SegmentRef {
+            speaker: "用户A".into(),
+            text: "嗯……这个系统的月产量数据，是由谁负责统计的呢，比如生产部还是人事行政".into(),
+        },
+        SegmentRef {
+            speaker: "用户B".into(),
+            text: "生产部每天都要看产量的，月底汇总给厂长".into(),
+        },
     ];
     let map = calibrate_speakers(card, &candidates).unwrap_or_else(|| panic!("应命中"));
     assert_eq!(map.fde, vec!["用户A".to_string()]);
@@ -135,8 +156,14 @@ fn calibrate_hits_matching_segment() {
 fn calibrate_returns_none_when_off_script() {
     let card = "这个系统的月产量数据是由谁统计的？";
     let candidates = vec![
-        SegmentRef { speaker: "用户A".into(), text: "今天天气不错".into() },
-        SegmentRef { speaker: "用户B".into(), text: "我们中午吃什么".into() },
+        SegmentRef {
+            speaker: "用户A".into(),
+            text: "今天天气不错".into(),
+        },
+        SegmentRef {
+            speaker: "用户B".into(),
+            text: "我们中午吃什么".into(),
+        },
     ];
     assert!(calibrate_speakers(card, &candidates).is_none());
 }
@@ -144,7 +171,16 @@ fn calibrate_returns_none_when_off_script() {
 /// 校准空输入：无候选 / 空题卡 → None
 #[test]
 fn calibrate_handles_empty_inputs() {
-    assert!(calibrate_speakers("", &[SegmentRef { speaker: "A".into(), text: "x".into() }]).is_none());
+    assert!(
+        calibrate_speakers(
+            "",
+            &[SegmentRef {
+                speaker: "A".into(),
+                text: "x".into()
+            }]
+        )
+        .is_none()
+    );
     assert!(calibrate_speakers("题卡", &[]).is_none());
 }
 
@@ -153,7 +189,10 @@ fn calibrate_handles_empty_inputs() {
 fn calibrate_threshold_semantics() {
     // 完全照读 → 相似度 1.0，必然命中
     let text = "请问贵厂的产量怎么统计？";
-    let candidates = vec![SegmentRef { speaker: "用户A".into(), text: text.to_string() }];
+    let candidates = vec![SegmentRef {
+        speaker: "用户A".into(),
+        text: text.to_string(),
+    }];
     let map = calibrate_speakers(text, &candidates).unwrap_or_else(|| panic!("完全照读必命中"));
     assert_eq!(map.fde, vec!["用户A".to_string()]);
 }
@@ -170,7 +209,12 @@ fn constants_contract() {
 // ── 表行 DTO 组装（card_row_to_dto，闭合机制修订：answered 真实状态） ──
 
 /// 构造题卡表行
-fn card_row(id: i64, status: CardStatus, main: &str, answer: Option<String>) -> crate::shared::models::interview_question_card::Model {
+fn card_row(
+    id: i64,
+    status: CardStatus,
+    main: &str,
+    answer: Option<String>,
+) -> crate::shared::models::interview_question_card::Model {
     let answered_at = if answer.is_some() { Some(2) } else { None };
     crate::shared::models::interview_question_card::Model {
         id,
@@ -199,7 +243,12 @@ fn card_row_to_dto_maps_status_and_answer_summary() {
     assert!(dto.answer_summary.is_none());
     assert_eq!(dto.follow_ups, vec!["备用问法".to_string()]);
 
-    let closed = card_row(102, CardStatus::Answered, "已答问题", Some("客户说按班组长汇总".into()));
+    let closed = card_row(
+        102,
+        CardStatus::Answered,
+        "已答问题",
+        Some("客户说按班组长汇总".into()),
+    );
     let dto = card_row_to_dto(&closed);
     assert_eq!(dto.status, "answered");
     assert!(dto.answered);

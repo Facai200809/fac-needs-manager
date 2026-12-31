@@ -1,7 +1,7 @@
 //! workspace_files：写产物 / 读文件 / 列目录（全部经 WorkspaceFs，唯一 fs 出口）
 
 use async_trait::async_trait;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use super::{Tool, ToolContext, ToolResult, ToolSpec};
 use crate::shared::workspace_fs::WorkspaceFs;

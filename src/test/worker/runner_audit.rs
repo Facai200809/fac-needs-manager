@@ -8,19 +8,15 @@ use std::sync::Arc;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
 use serde_json::json;
 
-use crate::shared::audit_domain::{audit_digest, record_audit, AUDIT_DIMENSIONS};
+use crate::shared::audit_domain::{AUDIT_DIMENSIONS, audit_digest, record_audit};
 use crate::shared::baseline_domain;
 use crate::shared::models::agent_run::{Column as RunColumn, Entity as RunEntity};
 use crate::shared::models::base::next_id;
-use crate::shared::models::completeness_audit::{
-    Column as AuditColumn, Entity as AuditEntity,
-};
-use crate::shared::models::requirement::{
-    ActiveModel as ReqActive, RequirementStatus,
-};
+use crate::shared::models::completeness_audit::{Column as AuditColumn, Entity as AuditEntity};
+use crate::shared::models::requirement::{ActiveModel as ReqActive, RequirementStatus};
 use crate::shared::queue::JobQueue;
-use crate::test::common::{connect_test_db, step_ask_user, step_text, MockQueue, MockProvider};
-use crate::worker::runner::{build_session, run_one, WorkerDeps};
+use crate::test::common::{MockProvider, MockQueue, connect_test_db, step_ask_user, step_text};
+use crate::worker::runner::{WorkerDeps, build_session, run_one};
 
 /// 审计 JSON 文本（无 fence；closed_keys 闭合，其余空白带缺口）
 fn audit_text(closed_keys: &[(&str, Vec<i64>)]) -> String {
@@ -100,7 +96,9 @@ async fn deps_with(
 /// Completed 收口自动跑审计 + 事件产出的落库证据（run/job 照常收口）
 #[tokio::test]
 async fn completed_run_triggers_audit() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = 993_001;
     let r1 = seed_project_flow(&db, project_id).await;
 
@@ -154,7 +152,9 @@ async fn completed_run_triggers_audit() {
 /// 审计失败（两次解析失败）→ run 仍 completed、job 照常 complete、无审计记录
 #[tokio::test]
 async fn audit_failure_does_not_fail_run() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = 993_002;
     seed_project_flow(&db, project_id).await;
 
@@ -202,7 +202,9 @@ async fn audit_failure_does_not_fail_run() {
 /// Suspended 不跑审计（挂起是中间态，条目集未定）
 #[tokio::test]
 async fn suspended_run_skips_audit() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = 993_003;
     seed_project_flow(&db, project_id).await;
 
@@ -215,12 +217,8 @@ async fn suspended_run_skips_audit() {
         })
         .await
         .expect("入队");
-    let (deps, ws_root) = deps_with(
-        &db,
-        MockProvider::new(vec![step_ask_user()]),
-        queue.clone(),
-    )
-    .await;
+    let (deps, ws_root) =
+        deps_with(&db, MockProvider::new(vec![step_ask_user()]), queue.clone()).await;
 
     run_one(&deps, job.clone()).await.expect("run_one 应成功");
 
@@ -244,7 +242,9 @@ async fn suspended_run_skips_audit() {
 /// digest 注入：有审计 + open 缺口 → system prompt 含审计概览与缺口描述；无审计不注入
 #[tokio::test]
 async fn build_session_injects_audit_digest() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let project_id = 993_004;
     let r1 = seed_project_flow(&db, project_id).await;
     let queue = Arc::new(MockQueue::new());
@@ -261,7 +261,14 @@ async fn build_session_injects_audit_digest() {
     // 无审计 → 不注入
     let no_digest = audit_digest(&db, project_id).await.expect("digest");
     assert!(no_digest.is_none());
-    let session = build_session(&deps, project_id, crate::shared::interview_domain::MODE_QUESTIONNAIRE, 1, None, no_digest);
+    let session = build_session(
+        &deps,
+        project_id,
+        crate::shared::interview_domain::MODE_QUESTIONNAIRE,
+        1,
+        None,
+        no_digest,
+    );
     assert!(!session.config.system_prompt.contains("当前完整性审计"));
 
     // 落一条带缺口的审计 → digest 含缺口描述并注入
@@ -287,15 +294,27 @@ async fn build_session_injects_audit_digest() {
         .await
         .expect("落审计");
 
-    let digest = audit_digest(&db, project_id).await.expect("digest").expect("非空");
+    let digest = audit_digest(&db, project_id)
+        .await
+        .expect("digest")
+        .expect("非空");
     assert!(digest.contains("缺账号体系"), "{digest}");
-    let session = build_session(&deps, project_id, crate::shared::interview_domain::MODE_QUESTIONNAIRE, 1, None, Some(digest));
+    let session = build_session(
+        &deps,
+        project_id,
+        crate::shared::interview_domain::MODE_QUESTIONNAIRE,
+        1,
+        None,
+        Some(digest),
+    );
     assert!(session.config.system_prompt.contains("当前完整性审计"));
     assert!(session.config.system_prompt.contains("缺账号体系"));
-    assert!(session
-        .config
-        .system_prompt
-        .contains("提问选题必须优先消化上述缺口"));
+    assert!(
+        session
+            .config
+            .system_prompt
+            .contains("提问选题必须优先消化上述缺口")
+    );
 
     std::fs::remove_dir_all(&ws_root).ok();
 }

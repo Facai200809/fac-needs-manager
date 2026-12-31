@@ -6,13 +6,19 @@ use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
 use serde_json::json;
 
 use crate::shared::models::base::{next_id, now_millis};
-use crate::shared::models::questionnaire_item::{ActiveModel as ItemActive, Entity as ItemEntity, ItemStatus};
-use crate::shared::models::questionnaire_round::{ActiveModel as RoundActive, Entity as RoundEntity, RoundStatus};
+use crate::shared::models::questionnaire_item::{
+    ActiveModel as ItemActive, Entity as ItemEntity, ItemStatus,
+};
+use crate::shared::models::questionnaire_round::{
+    ActiveModel as RoundActive, Entity as RoundEntity, RoundStatus,
+};
 use crate::test::common::connect_test_db;
 
 #[tokio::test]
 async fn questionnaire_round_and_items_roundtrip() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let now = now_millis();
     let project_id = next_id();
     let round_id = next_id();

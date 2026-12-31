@@ -15,7 +15,8 @@ use sea_orm::{
 
 use crate::shared::models::base::now_millis;
 use crate::shared::models::questionnaire_item::{
-    ActiveModel as ItemActive, Column as ItemColumn, Entity as ItemEntity, ItemStatus, Model as ItemModel,
+    ActiveModel as ItemActive, Column as ItemColumn, Entity as ItemEntity, ItemStatus,
+    Model as ItemModel,
 };
 use crate::shared::models::questionnaire_round::{
     ActiveModel as RoundActive, Column as RoundColumn, Entity as RoundEntity, Model as RoundModel,
@@ -176,7 +177,9 @@ pub async fn close_items(
     let by_key: std::collections::HashMap<&str, &ItemModel> =
         items.iter().map(|i| (i.question_key.as_str(), i)).collect();
     for c in closures {
-        let Some(item) = by_key.get(c.question_key.as_str()) else { continue };
+        let Some(item) = by_key.get(c.question_key.as_str()) else {
+            continue;
+        };
         let (status, answer, display, source) = if c.skip {
             (
                 ItemStatus::Skipped,
@@ -209,10 +212,8 @@ pub async fn close_items(
     }
 
     // 轮次自动收口：全部条目终态（本批闭合后仍 unanswered 的条目数为 0）→ submitted
-    let closed_keys: std::collections::HashSet<&str> = closures
-        .iter()
-        .map(|c| c.question_key.as_str())
-        .collect();
+    let closed_keys: std::collections::HashSet<&str> =
+        closures.iter().map(|c| c.question_key.as_str()).collect();
     let remaining = items
         .iter()
         .filter(|i| {
@@ -242,7 +243,10 @@ pub async fn close_items(
 }
 
 /// 闭合前条目校验（key 存在 + 终态拒绝）：预校验与事务内复检共用同一逻辑
-fn check_items_closeable(items: &[ItemModel], closures: &[ItemClosure]) -> Result<(), CloseItemsError> {
+fn check_items_closeable(
+    items: &[ItemModel],
+    closures: &[ItemClosure],
+) -> Result<(), CloseItemsError> {
     let by_key: std::collections::HashMap<&str, &ItemModel> =
         items.iter().map(|i| (i.question_key.as_str(), i)).collect();
     let mut unknown: Vec<String> = Vec::new();

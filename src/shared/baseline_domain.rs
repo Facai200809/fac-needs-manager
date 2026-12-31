@@ -6,16 +6,17 @@
 //! requirement_domain 调用（写入自动登记），杜绝独立登记通道漏登。
 
 use sea_orm::{
-    strum::IntoEnumIterator, ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseConnection,
-    EntityTrait, PaginatorTrait, QueryFilter, QueryOrder, Set, TransactionTrait, DatabaseTransaction,
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseConnection, DatabaseTransaction,
+    EntityTrait, PaginatorTrait, QueryFilter, QueryOrder, Set, TransactionTrait,
+    strum::IntoEnumIterator,
 };
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::HashSet;
 
-use crate::shared::events::{notify_event, RunEvent, EV_BASELINE_SEALED};
+use crate::shared::events::{EV_BASELINE_SEALED, RunEvent, notify_event};
 use crate::shared::models::artifact::{self, ArtifactType};
 use crate::shared::models::base::{next_id, now_millis};
-use crate::shared::models::baseline::{self, BaselineStatus, ActiveModel as BaselineActive};
+use crate::shared::models::baseline::{self, ActiveModel as BaselineActive, BaselineStatus};
 use crate::shared::models::baseline_item::{self, ActiveModel as ItemActive, ChangeOp};
 use crate::shared::models::requirement::{self, RequirementStatus};
 use crate::shared::models::requirement_source;
@@ -118,7 +119,12 @@ pub async fn create_baseline(
     let materialized = materialize_from_latest_sealed(&tx, project_id, model.id).await?;
     tx.commit().await?;
 
-    tracing::info!(project_id, baseline_id = model.id, materialized, "变更周期已建立（含物化）");
+    tracing::info!(
+        project_id,
+        baseline_id = model.id,
+        materialized,
+        "变更周期已建立（含物化）"
+    );
     Ok(model)
 }
 
@@ -365,7 +371,9 @@ pub async fn seal_baseline(
     // 发起侧（ask_user）只挡模型出卷，绕过 agent 的直调路径由这里兜住
     match crate::shared::audit_domain::gate_status(&tx, project_id, baseline.id).await? {
         crate::shared::audit_domain::GateStatus::AllClosed { .. } => {}
-        crate::shared::audit_domain::GateStatus::OpenGaps { gaps, closed_count, .. } => {
+        crate::shared::audit_domain::GateStatus::OpenGaps {
+            gaps, closed_count, ..
+        } => {
             // 缺口为空但维度未全闭合是审计过期的典型形态（旧口径文案"尚有 0 个
             // 未闭合缺口"自相矛盾且零可行动信息），单独成文
             let detail = if gaps.is_empty() {
@@ -453,7 +461,11 @@ pub async fn seal_baseline(
         .order_by_desc(baseline::Column::VersionNo)
         .one(&tx)
         .await?;
-    let diff_from = prev.and_then(|p| p.snapshot.as_array().map(|old| diff_snapshots(old, &entries)));
+    let diff_from = prev.and_then(|p| {
+        p.snapshot
+            .as_array()
+            .map(|old| diff_snapshots(old, &entries))
+    });
 
     let sealed = BaselineActive {
         id: Set(baseline.id),
@@ -466,7 +478,12 @@ pub async fn seal_baseline(
     .await?;
     tx.commit().await?;
 
-    tracing::info!(project_id, baseline_id = sealed.id, version_no = sealed.version_no, "基线已定稿");
+    tracing::info!(
+        project_id,
+        baseline_id = sealed.id,
+        version_no = sealed.version_no,
+        "基线已定稿"
+    );
     // 事件通知 best-effort：seal 事务已提交（定稿已生效），通知失败不应把成功语义
     // 反转为错误（否则 submit 侧会误回 409"定稿失败"）；SSE 丢失由前端刷新兜底
     if let Err(e) = notify_event(

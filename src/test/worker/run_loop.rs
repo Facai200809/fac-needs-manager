@@ -4,19 +4,21 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use serde_json::json;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+use serde_json::json;
 use tokio::sync::watch;
 
 use crate::shared::models::agent_run::{Column as RunColumn, Entity as RunEntity};
 use crate::shared::queue::NewJob;
-use crate::test::common::{connect_test_db, step_text, MockProvider};
-use crate::worker::runner::WorkerDeps;
+use crate::test::common::{MockProvider, connect_test_db, step_text};
 use crate::worker::run_loop;
+use crate::worker::runner::WorkerDeps;
 
 #[tokio::test]
 async fn run_loop_claims_and_processes_jobs() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let ws_root = std::env::temp_dir().join(format!("fde-run-loop-{}", std::process::id()));
     let project_id = 996_001;
 
@@ -36,7 +38,10 @@ async fn run_loop_claims_and_processes_jobs() {
     let cfg = crate::test::common::test_cfg(ws_root.clone());
     let llm = crate::test::common::test_resolver(
         &db,
-        Arc::new(MockProvider::new(vec![step_text("整理一"), step_text("整理二")])),
+        Arc::new(MockProvider::new(vec![
+            step_text("整理一"),
+            step_text("整理二"),
+        ])),
     )
     .await;
     let deps = WorkerDeps {
@@ -73,16 +78,17 @@ async fn run_loop_claims_and_processes_jobs() {
 
 #[tokio::test]
 async fn run_loop_shutdown_stops_claiming() {
-    let Some(db) = connect_test_db().await else { return };
-    let ws_root = std::env::temp_dir().join(format!("fde-run-loop-shutdown-{}", std::process::id()));
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
+    let ws_root =
+        std::env::temp_dir().join(format!("fde-run-loop-shutdown-{}", std::process::id()));
 
     let queue = crate::shared::queue::pg_queue(db.clone());
     let cfg = crate::test::common::test_cfg(ws_root.clone());
-    let llm = crate::test::common::test_resolver(
-        &db,
-        Arc::new(MockProvider::new(vec![step_text("x")])),
-    )
-    .await;
+    let llm =
+        crate::test::common::test_resolver(&db, Arc::new(MockProvider::new(vec![step_text("x")])))
+            .await;
     let deps = WorkerDeps {
         db: db.clone(),
         queue: queue.clone(),

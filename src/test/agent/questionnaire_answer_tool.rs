@@ -111,7 +111,9 @@ async fn item_of(
 /// 代答闭合：unanswered 条目闭合成功，来源标记 meeting，剩余条目计数正确
 #[tokio::test]
 async fn tool_closes_unanswered_items() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, round_id) = seed_round(&db, &["q1", "q2"]).await;
     let result = QuestionnaireAnswer
         .call(
@@ -123,12 +125,24 @@ async fn tool_closes_unanswered_items() {
         )
         .await;
     assert!(!result.is_error, "闭合成功不应报错: {}", result.content);
-    assert!(result.content.contains("已闭合 1 条"), "实际: {}", result.content);
-    assert!(result.content.contains("剩余 1 条"), "实际: {}", result.content);
+    assert!(
+        result.content.contains("已闭合 1 条"),
+        "实际: {}",
+        result.content
+    );
+    assert!(
+        result.content.contains("剩余 1 条"),
+        "实际: {}",
+        result.content
+    );
 
     let item = item_of(&db, project_id, "q1").await;
     assert_eq!(item.status, ItemStatus::Answered);
-    assert_eq!(item.answer_source.as_deref(), Some("meeting"), "来源必须可区分");
+    assert_eq!(
+        item.answer_source.as_deref(),
+        Some("meeting"),
+        "来源必须可区分"
+    );
     // 轮次仍 collecting（未全终态）
     let round = RoundEntity::find_by_id(round_id)
         .one(&*db)
@@ -141,7 +155,9 @@ async fn tool_closes_unanswered_items() {
 /// 全部条目闭合 → round 自动收口 submitted，结果文本提示"已全部闭合"
 #[tokio::test]
 async fn tool_closing_all_items_submits_round() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, round_id) = seed_round(&db, &["q1", "q2"]).await;
     let result = QuestionnaireAnswer
         .call(
@@ -156,7 +172,11 @@ async fn tool_closing_all_items_submits_round() {
         )
         .await;
     assert!(!result.is_error, "实际: {}", result.content);
-    assert!(result.content.contains("已全部闭合"), "实际: {}", result.content);
+    assert!(
+        result.content.contains("已全部闭合"),
+        "实际: {}",
+        result.content
+    );
     let round = RoundEntity::find_by_id(round_id)
         .one(&*db)
         .await
@@ -169,7 +189,9 @@ async fn tool_closing_all_items_submits_round() {
 /// 单题轮首次代答即全终态 → 轮次自动收口，二次调用应报"轮次不可提交"。
 #[tokio::test]
 async fn tool_rejects_terminal_items() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, round_id) = seed_round(&db, &["q1"]).await;
     let first = QuestionnaireAnswer
         .call(
@@ -197,7 +219,9 @@ async fn tool_rejects_terminal_items() {
 /// 多题轮的条目级终态拒绝：闭合一条后，再次提交含该条的集合 → 报"已闭合"key 清单
 #[tokio::test]
 async fn tool_rejects_reclosure_in_multi_item_round() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, round_id) = seed_round(&db, &["q1", "q2"]).await;
     let first = QuestionnaireAnswer
         .call(
@@ -215,8 +239,16 @@ async fn tool_rejects_reclosure_in_multi_item_round() {
             &ctx(&db, project_id),
         )
         .await;
-    assert!(second.is_error, "含终态条目必须整体拒绝: {}", second.content);
-    assert!(second.content.contains("已闭合"), "错误文本附 key 清单: {}", second.content);
+    assert!(
+        second.is_error,
+        "含终态条目必须整体拒绝: {}",
+        second.content
+    );
+    assert!(
+        second.content.contains("已闭合"),
+        "错误文本附 key 清单: {}",
+        second.content
+    );
     // 整体拒绝：q2 也不得被闭合
     let q2 = item_of(&db, project_id, "q2").await;
     assert_eq!(q2.status, ItemStatus::Unanswered, "终态拒绝是整体性的");
@@ -225,7 +257,9 @@ async fn tool_rejects_reclosure_in_multi_item_round() {
 /// 空答案代答 → is_error（代答必须给出答案）
 #[tokio::test]
 async fn tool_rejects_blank_answer() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, round_id) = seed_round(&db, &["q1"]).await;
     let result = QuestionnaireAnswer
         .call(
@@ -241,14 +275,22 @@ async fn tool_rejects_blank_answer() {
 /// 缺 roundId / 空 answers → is_error（参数面校验）
 #[tokio::test]
 async fn tool_validates_input_shape() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, round_id) = seed_round(&db, &["q1"]).await;
     let missing_round = QuestionnaireAnswer
-        .call(json!({"answers": [{"questionKey": "q1", "answer": "甲"}]}), &ctx(&db, project_id))
+        .call(
+            json!({"answers": [{"questionKey": "q1", "answer": "甲"}]}),
+            &ctx(&db, project_id),
+        )
         .await;
     assert!(missing_round.is_error);
     let empty_answers = QuestionnaireAnswer
-        .call(json!({"roundId": round_id, "answers": []}), &ctx(&db, project_id))
+        .call(
+            json!({"roundId": round_id, "answers": []}),
+            &ctx(&db, project_id),
+        )
         .await;
     assert!(empty_answers.is_error);
     // 轮次未被误动

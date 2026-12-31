@@ -78,7 +78,10 @@ impl LlmConfig {
         let row = self
             .find_model(&model)
             .ok_or_else(|| anyhow::anyhow!("默认模型 {model} 不在 [[llm.models]] 表中"))?;
-        let provider = self.default_provider.clone().unwrap_or(row.provider.clone());
+        let provider = self
+            .default_provider
+            .clone()
+            .unwrap_or(row.provider.clone());
         self.find_provider(&provider)
             .ok_or_else(|| anyhow::anyhow!("模型 {model} 引用的 provider {provider} 未配置"))?;
         Ok((provider, model))
@@ -130,6 +133,8 @@ pub struct AppConfig {
     /// interview 模式单 run 轮次预算（[agent].interview-max-turns，默认 6；
     /// 片段驱动短 run，成本闸门）
     pub agent_interview_max_turns: u32,
+    /// 单 run 成本预算（[agent].max-cost-cny，默认 5.0 元；重 token 任务如原型需调大）
+    pub agent_max_cost_cny: f64,
     /// 移动端点静态 token（[gateway] api-token；None = /api/mobile 全部拒绝，未启用）
     pub gateway_api_token: Option<String>,
 }
@@ -240,6 +245,9 @@ impl AppConfig {
             /// interview 模式单 run 轮次预算（默认 6）
             #[serde(rename = "interview-max-turns")]
             interview_max_turns: u32,
+            /// 单 run 成本预算，元（默认 5.0）
+            #[serde(rename = "max-cost-cny")]
+            max_cost_cny: f64,
         }
         impl Default for AgentSection {
             fn default() -> Self {
@@ -247,6 +255,7 @@ impl AppConfig {
                     workspace: "./workspace".to_string(),
                     max_turns: 24,
                     interview_max_turns: 6,
+                    max_cost_cny: 5.0,
                 }
             }
         }
@@ -262,10 +271,14 @@ impl AppConfig {
             worker_concurrency: file.worker.max_concurrency.max(1),
             poll_interval_ms: file.worker.poll_interval_ms,
             log_level: file.system.log_level,
-            snowflake: (file.system.snowflake_machine_id, file.system.snowflake_node_id),
+            snowflake: (
+                file.system.snowflake_machine_id,
+                file.system.snowflake_node_id,
+            ),
             llm: file.llm,
             agent_max_turns: file.agent.max_turns,
             agent_interview_max_turns: file.agent.interview_max_turns,
+            agent_max_cost_cny: file.agent.max_cost_cny,
             gateway_api_token: file.gateway.api_token,
         };
         // 启动期校验 LLM 双表可解析出默认项（配置错误立即失败，不留到首个 job）
@@ -277,8 +290,9 @@ impl AppConfig {
 
     /// 纯 env 回退模式（无 config.toml 时；单 provider 单 model）
     fn from_env_fallback() -> anyhow::Result<Self> {
-        let database_url = std::env::var("DATABASE_URL")
-            .map_err(|_| anyhow::anyhow!("缺少配置文件 config.toml，且环境变量 DATABASE_URL 未设置"))?;
+        let database_url = std::env::var("DATABASE_URL").map_err(|_| {
+            anyhow::anyhow!("缺少配置文件 config.toml，且环境变量 DATABASE_URL 未设置")
+        })?;
         let llm_provider = std::env::var("LLM_PROVIDER").unwrap_or_else(|_| "openai".to_string());
         Ok(Self {
             database_url,
@@ -299,12 +313,15 @@ impl AppConfig {
             snowflake: (0, 1),
             agent_max_turns: 24,
             agent_interview_max_turns: 6,
+            agent_max_cost_cny: 5.0,
             gateway_api_token: std::env::var("GATEWAY_API_TOKEN").ok(),
             llm: LlmConfig {
                 default_provider: Some(llm_provider.clone()),
                 translator_model: None,
                 summarizer_model: None,
-                default_model: Some(std::env::var("LLM_MODEL").unwrap_or_else(|_| "gpt-4o-mini".to_string())),
+                default_model: Some(
+                    std::env::var("LLM_MODEL").unwrap_or_else(|_| "gpt-4o-mini".to_string()),
+                ),
                 providers: vec![LlmProviderConfig {
                     name: llm_provider.clone(),
                     adapter: llm_provider,

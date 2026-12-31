@@ -6,18 +6,22 @@
 //!
 //! clarifications 段数据来源为问卷表聚合（ADR-009 Q1：clarifications 表冻结不再写入）。
 
+use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use axum::Json;
+use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
 use serde::Deserialize;
 use serde_json::json;
-use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
 
 use crate::gateway::AppState;
-use crate::shared::events::{notify_event, RunEvent, EV_REQUIREMENT_UPDATED};
-use crate::shared::models::questionnaire_item::{Column as ItemColumn, Entity as ItemEntity, ItemStatus};
-use crate::shared::models::questionnaire_round::{Column as RoundColumn, Entity as RoundEntity, RoundStatus};
+use crate::shared::events::{EV_REQUIREMENT_UPDATED, RunEvent, notify_event};
+use crate::shared::models::questionnaire_item::{
+    Column as ItemColumn, Entity as ItemEntity, ItemStatus,
+};
+use crate::shared::models::questionnaire_round::{
+    Column as RoundColumn, Entity as RoundEntity, RoundStatus,
+};
 use crate::shared::models::requirement;
 use crate::shared::requirement_domain::{self, RequirementView, UserOpError, WriteError};
 use crate::shared::schema::api::{
@@ -30,11 +34,7 @@ fn to_requirement_out(m: &requirement::Model) -> RequirementOut {
 }
 
 /// 动作成功后的 SSE 通知（best-effort：生效优先，通知失败不回滚——与 seal/登记同哲学）
-async fn notify_requirement_updated(
-    state: &AppState,
-    project_id: i64,
-    req: &requirement::Model,
-) {
+async fn notify_requirement_updated(state: &AppState, project_id: i64, req: &requirement::Model) {
     if let Err(e) = notify_event(
         &state.db,
         &RunEvent {
@@ -96,12 +96,17 @@ pub async fn list_requirements(
             return Err((
                 StatusCode::BAD_REQUEST,
                 format!("未知 view: {other}（可选 active/retired）"),
-            ))
+            ));
         }
     };
     let rows = requirement_domain::list_requirements(&state.db, project_id, view, q.baseline_id)
         .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("查询需求失败: {e}")))?;
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("查询需求失败: {e}"),
+            )
+        })?;
     Ok(Json(rows))
 }
 
@@ -114,10 +119,11 @@ pub async fn get_requirement(
     let (req, sources) = requirement_domain::get_requirement(&state.db, project_id, rid)
         .await
         .map_err(|e: WriteError| match e {
-            WriteError::NotFound(_) => {
-                (StatusCode::NOT_FOUND, format!("需求 {rid} 不存在"))
-            }
-            other => (StatusCode::INTERNAL_SERVER_ERROR, format!("查询需求失败: {other}")),
+            WriteError::NotFound(_) => (StatusCode::NOT_FOUND, format!("需求 {rid} 不存在")),
+            other => (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("查询需求失败: {other}"),
+            ),
         })?;
 
     // clarifications 段：该项目全部 submitted 轮次的 items 聚合（时间升序）。
@@ -130,7 +136,12 @@ pub async fn get_requirement(
         .order_by_asc(RoundColumn::Id)
         .all(&state.db)
         .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("查询问卷失败: {e}")))?;
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("查询问卷失败: {e}"),
+            )
+        })?;
 
     let mut clarifications = Vec::new();
     for round in &rounds {
@@ -140,7 +151,12 @@ pub async fn get_requirement(
             .order_by_asc(ItemColumn::Id)
             .all(&state.db)
             .await
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("查询问卷题目失败: {e}")))?;
+            .map_err(|e| {
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    format!("查询问卷题目失败: {e}"),
+                )
+            })?;
         for item in items {
             let status = match item.status {
                 ItemStatus::Unanswered => "open",
@@ -165,8 +181,12 @@ pub async fn get_requirement(
             let mut out = Vec::with_capacity(sources.len());
             for s in &sources {
                 // fragment 溯源富化（ADR-018）：查片段行附录音跳转定位三要素
-                let fragment = if matches!(s.kind, crate::shared::models::requirement_source::SourceKind::Fragment) {
-                    crate::gateway::api::interview::fragment_ref(&state.db, project_id, s.ref_id).await?
+                let fragment = if matches!(
+                    s.kind,
+                    crate::shared::models::requirement_source::SourceKind::Fragment
+                ) {
+                    crate::gateway::api::interview::fragment_ref(&state.db, project_id, s.ref_id)
+                        .await?
                 } else {
                     None
                 };

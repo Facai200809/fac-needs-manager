@@ -5,14 +5,14 @@
 
 use std::sync::Arc;
 
+use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use axum::Router;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
 use serde_json::json;
 use tower::ServiceExt;
 
-use crate::gateway::{build_router, AppState};
+use crate::gateway::{AppState, build_router};
 use crate::shared::models::agent_run::ActiveModel as RunActive;
 use crate::shared::models::base::{next_id, now_millis};
 use crate::shared::models::chat_message::{Column as MsgColumn, Entity as MsgEntity};
@@ -24,16 +24,15 @@ use crate::shared::models::questionnaire_round::{
     ActiveModel as RoundActive, Entity as RoundEntity, RoundPurpose, RoundStatus,
 };
 use crate::shared::queue::{JobQueue, NewJob};
-use crate::test::common::{connect_test_db, MockQueue};
+use crate::test::common::{MockQueue, connect_test_db};
 
 fn app(db: sea_orm::DatabaseConnection, queue: Arc<dyn JobQueue>) -> Router {
     build_router(AppState {
         db,
         queue,
-        cfg: crate::test::common::test_cfg(std::env::temp_dir().join(format!(
-            "fde-q-api-{}",
-            std::process::id()
-        ))),
+        cfg: crate::test::common::test_cfg(
+            std::env::temp_dir().join(format!("fde-q-api-{}", std::process::id())),
+        ),
     })
 }
 
@@ -42,16 +41,24 @@ struct FailingQueue;
 
 #[async_trait::async_trait]
 impl JobQueue for FailingQueue {
-    async fn enqueue(&self, _job: NewJob) -> anyhow::Result<crate::shared::models::agent_run_job::Model> {
+    async fn enqueue(
+        &self,
+        _job: NewJob,
+    ) -> anyhow::Result<crate::shared::models::agent_run_job::Model> {
         Err(anyhow::anyhow!("模拟队列不可用"))
     }
     async fn claim(&self) -> anyhow::Result<Option<crate::shared::models::agent_run_job::Model>> {
         Ok(None)
     }
-    async fn complete(&self, _job_id: i64) -> anyhow::Result<()> {
+    async fn complete(&self, _job_id: i64, _claimed_at: Option<i64>) -> anyhow::Result<()> {
         Ok(())
     }
-    async fn fail(&self, _job_id: i64, _reason: &str) -> anyhow::Result<()> {
+    async fn fail(
+        &self,
+        _job_id: i64,
+        _claimed_at: Option<i64>,
+        _reason: &str,
+    ) -> anyhow::Result<()> {
         Ok(())
     }
     async fn reclaim_stale(&self, _older_than_ms: i64) -> anyhow::Result<u64> {
@@ -169,7 +176,9 @@ async fn submit(
         .await
         .expect("响应");
     let status = resp.status();
-    let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX).await.expect("响应体");
+    let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+        .await
+        .expect("响应体");
     // 成功体是 JSON，错误体是纯文本——统一回字符串断言
     (status, String::from_utf8_lossy(&bytes).to_string())
 }
@@ -177,7 +186,9 @@ async fn submit(
 /// 答满提交：202 + items 落答案 + round=submitted + Resume 入队 + 消息表零写入（G4）
 #[tokio::test]
 async fn full_submission_writes_questionnaire_and_enqueues_resume() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, round_id) = seed(&db).await;
     let queue = Arc::new(MockQueue::new());
     let router = app(db.clone(), queue.clone());
@@ -195,7 +206,10 @@ async fn full_submission_writes_questionnaire_and_enqueues_resume() {
     )
     .await;
     assert_eq!(status, StatusCode::ACCEPTED, "答满提交应 202：{ack}");
-    assert!(ack.contains("\"roundId\"") && ack.contains(&round_id.to_string()), "ack：{ack}");
+    assert!(
+        ack.contains("\"roundId\"") && ack.contains(&round_id.to_string()),
+        "ack：{ack}"
+    );
     assert!(ack.contains("resume"), "jobKind=resume：{ack}");
 
     // 问卷真源：items 落答案、round=submitted
@@ -236,7 +250,9 @@ async fn full_submission_writes_questionnaire_and_enqueues_resume() {
 /// 非 skip 空白答案 → 400
 #[tokio::test]
 async fn partial_submission_rejected_with_missing_keys() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, round_id) = seed(&db).await;
     let router = app(db.clone(), Arc::new(MockQueue::new()));
 
@@ -296,7 +312,9 @@ async fn partial_submission_rejected_with_missing_keys() {
 /// skip 提交：skip 题落 status=skipped（Q4），仍可通过完整校验
 #[tokio::test]
 async fn skip_submission_marks_items_skipped() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, round_id) = seed(&db).await;
     let queue = Arc::new(MockQueue::new());
     let router = app(db.clone(), queue.clone());
@@ -324,13 +342,18 @@ async fn skip_submission_marks_items_skipped() {
     assert_eq!(q2.status, ItemStatus::Skipped);
     assert!(q2.answer.is_none(), "skip 时 answer 为空");
     let decisions = queue.claim_all_for_test()[0].2["decisions"].clone();
-    assert!(decisions.to_string().contains("（用户跳过）"), "skip 题注入跳过语义：{decisions}");
+    assert!(
+        decisions.to_string().contains("（用户跳过）"),
+        "skip 题注入跳过语义：{decisions}"
+    );
 }
 
 /// 状态门禁：轮次已提交 → 409；run 不在 waiting → 409（答案不落）
 #[tokio::test]
 async fn submission_on_closed_round_or_run_conflicts() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, round_id) = seed(&db).await;
     let queue = Arc::new(MockQueue::new());
     let router = app(db.clone(), queue.clone());
@@ -430,7 +453,11 @@ async fn submission_on_closed_round_or_run_conflicts() {
         json!({ "answers": [{"questionKey": "q1", "answer": "政务云"}] }),
     )
     .await;
-    assert_eq!(status, StatusCode::ACCEPTED, "run 已收口 → 延续 run Start 照常受理");
+    assert_eq!(
+        status,
+        StatusCode::ACCEPTED,
+        "run 已收口 → 延续 run Start 照常受理"
+    );
     let jobs = queue.claim_all_for_test();
     assert_eq!(jobs.len(), 2, "round1 已 Resume 入队 + round2 延续 Start");
     assert_eq!(jobs[0].1, "resume");
@@ -440,7 +467,9 @@ async fn submission_on_closed_round_or_run_conflicts() {
 /// 入队失败补偿：round 回退 collecting，items 保留答案可重提交（ADR-009 G6 链路）
 #[tokio::test]
 async fn enqueue_failure_reverts_round_to_collecting() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, round_id) = seed(&db).await;
     let router = app(db.clone(), Arc::new(FailingQueue));
 
@@ -470,7 +499,9 @@ async fn enqueue_failure_reverts_round_to_collecting() {
         .await
         .expect("查询题目");
     assert!(
-        items.iter().all(|i| i.status == ItemStatus::Unanswered && i.answer.is_none()),
+        items
+            .iter()
+            .all(|i| i.status == ItemStatus::Unanswered && i.answer.is_none()),
         "本批闭合条目回退 unanswered（条目级语义下可重新提交）"
     );
 }
@@ -478,7 +509,9 @@ async fn enqueue_failure_reverts_round_to_collecting() {
 /// 404：轮次不存在 / 轮次不属于该项目；GET 详情与列表形状
 #[tokio::test]
 async fn questionnaire_query_endpoints_shape_and_404() {
-    let Some(db) = connect_test_db().await else { return };
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
     let (project_id, round_id) = seed(&db).await;
     let router = app(db.clone(), Arc::new(MockQueue::new()));
 
@@ -494,7 +527,9 @@ async fn questionnaire_query_endpoints_shape_and_404() {
         .await
         .expect("响应");
     assert_eq!(resp.status(), StatusCode::OK);
-    let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX).await.expect("体");
+    let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+        .await
+        .expect("体");
     let list: serde_json::Value = serde_json::from_slice(&bytes).expect("JSON");
     let arr = list.as_array().expect("数组");
     assert_eq!(arr.len(), 1);
@@ -508,7 +543,9 @@ async fn questionnaire_query_endpoints_shape_and_404() {
         .clone()
         .oneshot(
             Request::builder()
-                .uri(format!("/api/projects/{project_id}/questionnaires/{round_id}"))
+                .uri(format!(
+                    "/api/projects/{project_id}/questionnaires/{round_id}"
+                ))
                 .body(Body::empty())
                 .expect("请求"),
         )
@@ -521,7 +558,10 @@ async fn questionnaire_query_endpoints_shape_and_404() {
         .clone()
         .oneshot(
             Request::builder()
-                .uri(format!("/api/projects/{project_id}/questionnaires/{}", next_id()))
+                .uri(format!(
+                    "/api/projects/{project_id}/questionnaires/{}",
+                    next_id()
+                ))
                 .body(Body::empty())
                 .expect("请求"),
         )
